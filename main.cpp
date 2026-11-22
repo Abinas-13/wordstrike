@@ -8,7 +8,9 @@ int main(){
     Scenes::menu->load();
     Scenes::steering = std::make_shared<SteeringScene>();
     Scenes::steering->load();
+    Scenes::play = std::make_shared<PlayScene>();
+    Scenes::play->load();  
     GameSystem::set_active_scene(Scenes::menu);
-    GameSystem::start(param::game_width,param::game_height,"AI Movement",param::time_step,false);
+    GameSystem::start(param::game_width, param::game_height, "Wordstrike", param::time_step, false);
     return 0;
 }
