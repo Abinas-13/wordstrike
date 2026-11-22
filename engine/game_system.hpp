@@ -33,6 +33,8 @@ public:
   virtual void render();
   virtual void load() = 0;
   virtual void unload();
+  // Called whenever the player types a character
+  virtual void text_entered(sf::Uint32 unicode) {}
 
   const std::shared_ptr<Entity> &make_entity();
 

@@ -23,6 +23,9 @@ void GameSystem::start(unsigned int width, unsigned int height,
         clean();
         return;
       }
+      if (event.type == sf::Event::TextEntered) {
+          _active_scene->text_entered(event.text.unicode);
+      }
     }
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Escape)) {
       window.close();
