@@ -36,6 +36,7 @@ add_executable(ai_movement
     graphics_cmps.cpp)
 target_include_directories(ai_movement PRIVATE ${SFML_INCS} engine)
 target_link_libraries(ai_movement sfml-graphics engine)
+target_compile_definitions(ai_movement PRIVATE _USE_MATH_DEFINES)
 set_target_properties(ai_movement 
     PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$(Configuration)
@@ -46,3 +47,9 @@ add_custom_target(copy_resources ALL COMMAND ${CMAKE_COMMAND}
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/resources
 )
 add_dependencies(ai_movement copy_resources)
+# Copy every DLL the game needs (SFML + Box2D) next to the .exe after each build
+add_custom_command(TARGET ai_movement POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          $<TARGET_RUNTIME_DLLS:ai_movement>
+          $<TARGET_FILE_DIR:ai_movement>
+  COMMAND_EXPAND_LISTS)
