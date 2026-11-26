@@ -31,6 +31,8 @@ public:
     static void set_key(Action action, sf::Keyboard::Key key);
 
 private:
+    // Is the controller (if one is plugged in) doing this action right now?
+    static bool controller_held(Action action);
     // One slot per action, holding the key chosen for it.
     static sf::Keyboard::Key _keys[static_cast<int>(Action::Count)];
 };
