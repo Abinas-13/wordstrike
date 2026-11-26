@@ -33,7 +33,8 @@ add_executable(ai_movement
     scenes.cpp
     ctrl_cmps.cpp
     ai_cmps.cpp
-    graphics_cmps.cpp)
+    graphics_cmps.cpp
+    input_manager.cpp)
 target_include_directories(ai_movement PRIVATE ${SFML_INCS} engine)
 target_link_libraries(ai_movement sfml-graphics engine)
 target_compile_definitions(ai_movement PRIVATE _USE_MATH_DEFINES)

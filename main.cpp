@@ -1,9 +1,11 @@
 #include "game_parameters.hpp"
 #include "scenes.hpp"
+#include "input_manager.hpp"
 
 using param = Parameters;
 
 int main(){
+    InputManager::init();
     Scenes::menu = std::make_shared<MenuScene>();
     Scenes::menu->load();
     Scenes::steering = std::make_shared<SteeringScene>();
