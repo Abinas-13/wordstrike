@@ -5,6 +5,7 @@
 
 std::shared_ptr<Scene> GameSystem::_active_scene;
 bool GameSystem::_physics_enabled;
+bool GameSystem::_quit = false;
 
 void GameSystem::start(unsigned int width, unsigned int height, 
                       const std::string& name, const float &time_step, 
@@ -26,8 +27,17 @@ void GameSystem::start(unsigned int width, unsigned int height,
       if (event.type == sf::Event::TextEntered) {
           _active_scene->text_entered(event.text.unicode);
       }
+      if (event.type == sf::Event::KeyPressed) {
+          _active_scene->key_pressed(event.key.code);
+      }
+      if (event.type == sf::Event::MouseButtonPressed &&
+          event.mouseButton.button == sf::Mouse::Left) {
+          _active_scene->mouse_clicked(window.mapPixelToCoords(
+              sf::Vector2i(event.mouseButton.x, event.mouseButton.y)));
+      }
     }
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Escape)) {
+    // Escape no longer quits: it pauses. Scenes ask to quit with GameSystem::quit()
+    if (_quit) {
       window.close();
     }
     window.clear();
@@ -43,6 +53,7 @@ void GameSystem::start(unsigned int width, unsigned int height,
 
 void GameSystem::set_active_scene(const std::shared_ptr<Scene> &act_sc){
   _active_scene = act_sc;
+  if (_active_scene) _active_scene->enter();
 }
 
 void GameSystem::_init() {
