@@ -6,10 +6,10 @@
 #include "player.hpp"
 #include "debris.hpp"
 
-class MenuScene : public Scene {
+class MenuScene: public Scene{
 public:
     MenuScene() = default;
-    void update(const float& dt) override;
+    void update(const float &dt) override;
     void render() override;
     void load()override;
     void unload() override;
@@ -19,10 +19,10 @@ private:
 };
 
 
-class SteeringScene : public Scene {
+class SteeringScene: public Scene{
 public:
     SteeringScene() = default;
-    void update(const float& dt) override;
+    void update(const float &dt) override;
     void render() override;
     void load()override;
     void unload() override;
@@ -88,7 +88,7 @@ private:
     float _dodge_age = 0.f;              // seconds since this dodge phase began
 };
 
-struct Scenes {
+struct Scenes{
     static std::shared_ptr<Scene> menu;
     static std::shared_ptr<Scene> steering;
     static std::shared_ptr<Scene> play;
