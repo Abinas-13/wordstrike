@@ -77,23 +77,35 @@ void SteeringScene::update(const float& dt) {
 void SteeringScene::render() { 
     Scene::render(); 
 }
-// ---------------- Wordstrike: playable skeleton ----------------
+
+// ---------------- Wordstrike: waves, scoring and combo ----------------
 
 namespace {
     const float BAR_WIDTH = 600.f;
     const int   BASE_MAX_HEALTH = 100;
     const float BASE_RADIUS = 60.f;
-    const float SPAWN_INTERVAL = 2.5f;   // seconds between enemies
-    const float ENEMY_SPEED = 70.f;      // pixels per second
+    const int   TOTAL_WAVES = 2;
+    const float BANNER_TIME = 2.0f;      // seconds the "WAVE n" banner is shown
+
+    // How hard is wave w? (w goes from 1 to 10)
+    int   enemies_in_wave(int w) { return 3 + w; }                              // wave 1: 4, wave 10: 13
+    float spawn_gap(int w) { return std::max(1.2f, 2.6f - 0.15f * w); }   // seconds between enemies
+    float enemy_speed(int w) { return 55.f + 7.f * w; }                     // pixels per second
 }
 
 void PlayScene::load() {
     _font.loadFromFile("resources/fonts/RobotoMono-Regular.ttf");
-    _words = { "storm", "blast", "dodge", "typing", "debris", "shield", "rocket",
-              "alien", "turbo", "strike", "comet", "laser", "orbit", "pixel",
-              "cyber", "plasma", "vector", "engine", "signal", "galaxy",
-              "meteor", "thrust", "radar", "falcon", "nebula", "photon",
-              "cannon", "bullet", "tunnel", "danger" };
+
+    // Short words early, long words later
+    _short_words = { "cat", "dog", "fox", "star", "moon", "fire", "wind", "rock", "sand", "bolt",
+                    "dust", "wave", "iron", "lava", "beam", "fuel", "gear", "hive", "knot", "jade" };
+    _medium_words = { "storm", "blast", "dodge", "debris", "shield", "rocket", "alien", "turbo",
+                     "strike", "comet", "laser", "orbit", "pixel", "cyber", "plasma", "vector",
+                     "engine", "signal", "galaxy", "meteor", "thrust", "radar", "falcon",
+                     "nebula", "photon", "cannon", "bullet", "tunnel", "danger" };
+    _long_words = { "asteroid", "gravity", "universe", "overdrive", "firewall", "hurricane",
+                   "horizon", "thunder", "missile", "voltage", "quantum", "blizzard",
+                   "inferno", "stardust", "wildfire", "cosmonaut" };
 
     // The base in the middle of the screen
     _base.setRadius(BASE_RADIUS);
@@ -119,55 +131,119 @@ void PlayScene::load() {
     _score_text.setCharacterSize(48);
     _score_text.setPosition(40.f, 30.f);
 
-    _over_text.setFont(_font);
-    _over_text.setCharacterSize(90);
-    _over_text.setString("GAME OVER\nPress R to restart");
-    sf::FloatRect ob = _over_text.getLocalBounds();
-    _over_text.setOrigin(ob.left + ob.width / 2.f, ob.top + ob.height / 2.f);
-    _over_text.setPosition(param::game_width / 2.f, param::game_height / 2.f);
+    _combo_text.setFont(_font);
+    _combo_text.setCharacterSize(36);
+    _combo_text.setFillColor(sf::Color(255, 200, 0));
+    _combo_text.setPosition(40.f, 95.f);
+
+    _wave_text.setFont(_font);
+    _wave_text.setCharacterSize(48);
+
+    _banner_text.setFont(_font);
+    _banner_text.setCharacterSize(80);
 
     start_round();
 }
 
-// Reset everything for a new game
+// Start a brand new game
 void PlayScene::start_round() {
     _enemies.clear();
     _locked.reset();
-    _spawn_timer = 0.f;
     _base_health = BASE_MAX_HEALTH;
     _score = 0;
-    _game_over = false;
-    _score_text.setString("Words destroyed: 0");
-    _bar_front.setSize(sf::Vector2f(BAR_WIDTH, 30.f));
+    _combo = 0;
+    _wave = 1;
+    start_wave();
+}
+
+// Show the "WAVE n" banner. When it runs out, update() starts the fighting.
+void PlayScene::start_wave() {
+    _state = State::WaveBanner;
+    _banner_timer = BANNER_TIME;
+    show_banner("WAVE " + std::to_string(_wave));
+    update_hud();
+}
+
+// This is the ONE place where enemies are created.
+// Later, other enemy types (zig-zagger, heavy, boss...) get created here.
+std::shared_ptr<Enemy> PlayScene::make_enemy(const std::string& word,
+    const sf::Vector2f& start, float speed) {
+    return std::make_shared<Enemy>(word, start, _font, speed);
+}
+
+// Pick a random word that suits the current wave
+std::string PlayScene::pick_word() {
+    const std::vector<std::string>& list =
+        _wave <= 3 ? _short_words : (_wave <= 7 ? _medium_words : _long_words);
+    std::uniform_int_distribution<std::size_t> pick(0, list.size() - 1);
+    return list[pick(_rng)];
 }
 
 // Create one enemy at a random spot on a big oval around the screen
 void PlayScene::spawn_enemy() {
     std::uniform_real_distribution<float> angle(0.f, 6.2831853f);
-    std::uniform_int_distribution<std::size_t> pick(0, _words.size() - 1);
     float a = angle(_rng);
     sf::Vector2f start(param::game_width / 2.f + std::cos(a) * 800.f,
         param::game_height / 2.f + std::sin(a) * 440.f);
-    _enemies.push_back(std::make_shared<Enemy>(_words[pick(_rng)], start, _font, ENEMY_SPEED));
+    _enemies.push_back(make_enemy(pick_word(), start, enemy_speed(_wave)));
+}
+
+// Put a big message in the upper middle of the screen
+void PlayScene::show_banner(const std::string& text) {
+    _banner_text.setString(text);
+    sf::FloatRect b = _banner_text.getLocalBounds();
+    _banner_text.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+    _banner_text.setPosition(param::game_width / 2.f, param::game_height / 2.f - 190.f);
+}
+
+// Refresh the score, combo and wave texts
+void PlayScene::update_hud() {
+    _score_text.setString("Score: " + std::to_string(_score));
+    _combo_text.setString("Combo: " + std::to_string(_combo) +
+        "  (x" + std::to_string(1 + _combo / 5) + ")");
+    _wave_text.setString("Wave " + std::to_string(_wave) + " / " + std::to_string(TOTAL_WAVES));
+    sf::FloatRect wb = _wave_text.getLocalBounds();
+    _wave_text.setOrigin(wb.left + wb.width, 0.f);          // right-aligned
+    _wave_text.setPosition(param::game_width - 40.f, 30.f);
 }
 
 void PlayScene::update(const float& dt) {
-    if (_game_over) return;
+    // The health bar always matches the base health
+    _bar_front.setSize(sf::Vector2f(BAR_WIDTH * _base_health / BASE_MAX_HEALTH, 30.f));
 
-    sf::Vector2f base_pos = _base.getPosition();
+    if (_state == State::GameOver || _state == State::Victory) return;
 
-    // 1. A new enemy every few seconds
-    _spawn_timer += dt;
-    if (_spawn_timer >= SPAWN_INTERVAL) {
-        _spawn_timer = 0.f;
-        spawn_enemy();
+    // ---- State: WaveBanner (showing "WAVE n") ----
+    if (_state == State::WaveBanner) {
+        _banner_timer -= dt;
+        if (_banner_timer <= 0.f) {
+            _state = State::Fighting;
+            _to_spawn = enemies_in_wave(_wave);
+            _spawn_timer = spawn_gap(_wave);      // so the first enemy appears straight away
+        }
+        return;
     }
 
-    // 2. Move every enemy. If one reaches the base, it hurts the base and disappears.
+    // ---- State: Fighting ----
+    sf::Vector2f base_pos = _base.getPosition();
+
+    // 1. Spawn the next enemy of this wave when the timer runs out
+    if (_to_spawn > 0) {
+        _spawn_timer += dt;
+        if (_spawn_timer >= spawn_gap(_wave)) {
+            _spawn_timer = 0.f;
+            spawn_enemy();
+            --_to_spawn;
+        }
+    }
+
+    // 2. Move every enemy. One that reaches the base hurts it and breaks your combo.
     for (std::size_t i = 0; i < _enemies.size(); ) {
         _enemies[i]->update(dt, base_pos);
         if (_enemies[i]->reached(base_pos, BASE_RADIUS)) {
             _base_health -= _enemies[i]->damage();
+            _combo = 0;
+            update_hud();
             if (_enemies[i] == _locked) _locked.reset();
             _enemies.erase(_enemies.begin() + i);   // the next enemy slides into slot i
         }
@@ -176,20 +252,39 @@ void PlayScene::update(const float& dt) {
         }
     }
 
-    // 3. Update the health bar, and check for game over
-    if (_base_health < 0) _base_health = 0;
-    _bar_front.setSize(sf::Vector2f(BAR_WIDTH * _base_health / BASE_MAX_HEALTH, 30.f));
-    if (_base_health <= 0) _game_over = true;
+    // 3. Base destroyed?
+    if (_base_health <= 0) {
+        _base_health = 0;
+        _state = State::GameOver;
+        show_banner("GAME OVER\nScore: " + std::to_string(_score) + "\nPress R to restart");
+        return;
+    }
+
+    // 4. Wave finished? (everything has appeared and everything is destroyed)
+    if (_to_spawn == 0 && _enemies.empty()) {
+        if (_wave >= TOTAL_WAVES) {
+            _state = State::Victory;
+            show_banner("VICTORY!\nScore: " + std::to_string(_score) + "\nPress R to play again");
+        }
+        else {
+            ++_wave;
+            _base_health = std::min(BASE_MAX_HEALTH, _base_health + 10);   // small repair between waves
+            start_wave();
+        }
+    }
 }
 
 void PlayScene::text_entered(sf::Uint32 unicode) {
     if (unicode >= 128) return;   // ignore anything that isn't a normal key
     char c = static_cast<char>(std::tolower(static_cast<unsigned char>(unicode)));
 
-    if (_game_over) {
+    // After the game ends, R starts again
+    if (_state == State::GameOver || _state == State::Victory) {
         if (c == 'r') start_round();
         return;
     }
+    if (_state != State::Fighting) return;                       // no typing during the banner
+    if (!std::isalpha(static_cast<unsigned char>(c))) return;    // only letters count
 
     // Not typing any enemy yet? Lock onto the closest enemy whose word starts with this letter.
     if (!_locked) {
@@ -206,17 +301,23 @@ void PlayScene::text_entered(sf::Uint32 unicode) {
         if (_locked) _locked->set_locked(true);
     }
 
-    // Is this the next letter of the enemy we are typing?
     if (_locked && _locked->next_char() == c) {
+        // Right letter
         _locked->type_next();
         if (_locked->finished()) {          // whole word typed = enemy destroyed
+            ++_combo;
+            // Longer words are worth more, and a higher combo multiplies the points
+            _score += static_cast<int>(_locked->length()) * 10 * (1 + _combo / 5);
             _enemies.erase(std::remove(_enemies.begin(), _enemies.end(), _locked), _enemies.end());
             _locked.reset();
-            ++_score;
-            _score_text.setString("Words destroyed: " + std::to_string(_score));
+            update_hud();
         }
     }
-    // (a wrong letter does nothing for now - later it will cost you)
+    else {
+        // Wrong letter: the combo is lost
+        _combo = 0;
+        update_hud();
+    }
 }
 
 void PlayScene::render() {
@@ -225,8 +326,10 @@ void PlayScene::render() {
     Renderer::queue(&_bar_front);
     Renderer::queue(&_base_label);
     Renderer::queue(&_score_text);
+    Renderer::queue(&_combo_text);
+    Renderer::queue(&_wave_text);
     for (auto& e : _enemies) e->render();
-    if (_game_over) Renderer::queue(&_over_text);
+    if (_state != State::Fighting) Renderer::queue(&_banner_text);
 }
 
 void PlayScene::unload() {
