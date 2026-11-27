@@ -1,6 +1,7 @@
 #include "ctrl_cmps.hpp"
 #include "game_parameters.hpp"
 #include "game_system.hpp"
+#include "input_manager.hpp"
 
 using gs = GameSystem;
 using param = Parameters;
@@ -8,16 +9,16 @@ using param = Parameters;
 // Checks keyboard and moves the player.
 void KeyboardMovementComponent::update(const float &dt) {
   sf::Vector2f direction(0.0f, 0.0f);
-  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left)) {
+  if (InputManager::is_held(Action::MoveLeft)) {
     direction.x -= 1.0f;
   }
-  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right)) {
+  if (InputManager::is_held(Action::MoveRight)) {
     direction.x += 1.0f;
   }
-  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Up)) {
+  if (InputManager::is_held(Action::MoveUp)) {
     direction.y -= 1.0f;
   }
-  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Down)) {
+  if (InputManager::is_held(Action::MoveDown)) {
     direction.y += 1.0f;
   }
 
