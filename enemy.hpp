@@ -60,6 +60,7 @@ public:
         _done.setString(_word.substr(0, _typed));
     }
     bool finished() const { return _typed >= _word.size(); }
+    std::size_t length() const { return _word.size(); }   // number of letters
 
     void set_locked(bool locked) {                     // yellow = the enemy you are typing
         _body.setFillColor(locked ? sf::Color(255, 200, 0) : sf::Color(220, 60, 60));
