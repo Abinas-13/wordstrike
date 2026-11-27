@@ -17,26 +17,49 @@ std::shared_ptr<Scene> Scenes::menu;
 std::shared_ptr<Scene> Scenes::steering;
 std::shared_ptr<Scene> Scenes::play;
 
+// ---------------- Main menu ----------------
+
 void MenuScene::update(const float &dt) {
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Num1)) {
-        gs::set_active_scene(Scenes::steering);
-    }
-    if(sf::Keyboard::isKeyPressed(sf::Keyboard::Num2)){
-        gs::set_active_scene(Scenes::play);
-    }
+    _menu.hover(mouse_position());
     Scene::update(dt);
 }
 
 void MenuScene::render() {
     Renderer::queue(&_text);
+    _menu.render();
     Scene::render();
 }
 
 void MenuScene::load() {
     _font.loadFromFile("resources/fonts/RobotoMono-Regular.ttf");
+
     _text.setFont(_font);
-    _text.setCharacterSize(60);
-    _text.setString("WORDSTRIKE (work in progress)\nPress 1 for Steering demo\nPress 2 for Typing test");
+    _text.setCharacterSize(120);
+    _text.setString("WORDSTRIKE");
+    sf::FloatRect b = _text.getLocalBounds();
+    _text.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+    _text.setPosition(param::game_width / 2.f, 300.f);
+
+    _menu.setup(_font, { "Play", "Quit" }, param::game_width / 2.f, 560.f);
+}
+
+// The menu was just opened
+void MenuScene::enter() {
+    _menu.reset();
+}
+
+void MenuScene::key_pressed(sf::Keyboard::Key key) {
+    choose(_menu.key(key));
+}
+
+void MenuScene::mouse_clicked(const sf::Vector2f &position) {
+    choose(_menu.click(position));
+}
+
+// item is the button that was picked (-1 = nothing)
+void MenuScene::choose(int item) {
+    if (item == 0) gs::set_active_scene(Scenes::play);      // Play: starts a fresh game
+    else if (item == 1) gs::quit();                         // Quit
 }
 
 void MenuScene::unload(){}
@@ -180,6 +203,27 @@ void PlayScene::load() {
     _dodge_text.setCharacterSize(64);
     _dodge_text.setFillColor(sf::Color(255, 140, 0));
 
+    // Pause screen: a dark layer, "PAUSED" and the Resume / Back to menu buttons
+    _dim.setSize(sf::Vector2f(static_cast<float>(param::game_width),
+                              static_cast<float>(param::game_height)));
+    _dim.setFillColor(sf::Color(0, 0, 0, 170));
+    _paused_text.setFont(_font);
+    _paused_text.setCharacterSize(110);
+    _paused_text.setString("PAUSED");
+    sf::FloatRect pt = _paused_text.getLocalBounds();
+    _paused_text.setOrigin(pt.left + pt.width / 2.f, pt.top + pt.height / 2.f);
+    _paused_text.setPosition(param::game_width / 2.f, 300.f);
+    _pause_menu.setup(_font, { "Resume", "Back to menu" }, param::game_width / 2.f, 520.f);
+
+    // Game over / victory buttons (shown under the banner)
+    _end_menu.setup(_font, { "Restart", "Back to menu" }, param::game_width / 2.f, 680.f);
+
+    _hint_text.setFont(_font);
+    _hint_text.setCharacterSize(28);
+    _hint_text.setFillColor(sf::Color(150, 150, 150));
+    _hint_text.setString("Esc = pause");
+    _hint_text.setPosition(40.f, param::game_height - 60.f);
+
     start_round();
 }
 
@@ -194,6 +238,8 @@ void PlayScene::start_round() {
     _player.reset(_base.getPosition());
     _debris.clear();
     _type_time = 0.f;
+    _pause_menu.reset();
+    _end_menu.reset();
     start_wave();
 }
 
@@ -289,7 +335,7 @@ void PlayScene::update_dodge(float dt) {
     // Player health gone = game over
     if (_player.dead()) {
         _state = State::GameOver;
-        show_banner("GAME OVER\nScore: " + std::to_string(_score) + "\nPress R to restart");
+        show_banner("GAME OVER\nScore: " + std::to_string(_score));
         return;
     }
 
@@ -317,12 +363,67 @@ void PlayScene::end_dodge() {
     _state = State::Fighting;
 }
 
+// ---------------- Pause, game over, back to the main menu ----------------
+
+// The game scene was just opened from the main menu: start a fresh game
+void PlayScene::enter() {
+    start_round();
+}
+
+void PlayScene::key_pressed(sf::Keyboard::Key key) {
+    if (_state == State::Paused) {
+        if (key == sf::Keyboard::Escape) resume();        // Esc again = back to the game
+        else choose_pause(_pause_menu.key(key));
+    } else if (_state == State::GameOver || _state == State::Victory) {
+        choose_end(_end_menu.key(key));
+    } else if (key == sf::Keyboard::Escape) {
+        pause();
+    }
+}
+
+void PlayScene::mouse_clicked(const sf::Vector2f& position) {
+    if (_state == State::Paused) {
+        choose_pause(_pause_menu.click(position));
+    } else if (_state == State::GameOver || _state == State::Victory) {
+        choose_end(_end_menu.click(position));
+    }
+}
+
+void PlayScene::pause() {
+    _state_before_pause = _state;     // WaveBanner, Fighting or Dodging
+    _state = State::Paused;
+    _pause_menu.reset();
+}
+
+void PlayScene::resume() {
+    _state = _state_before_pause;
+}
+
+// item is the button that was picked (-1 = nothing)
+void PlayScene::choose_pause(int item) {
+    if (item == 0) resume();                                   // Resume
+    else if (item == 1) gs::set_active_scene(Scenes::menu);    // Back to menu
+}
+
+void PlayScene::choose_end(int item) {
+    if (item == 0) start_round();                              // Restart
+    else if (item == 1) gs::set_active_scene(Scenes::menu);    // Back to menu
+}
+
 void PlayScene::update(const float& dt) {
     // The health bar always matches the base health
     _bar_front.setSize(sf::Vector2f(BAR_WIDTH * _base_health / BASE_MAX_HEALTH, 30.f));
     _pbar_front.setSize(sf::Vector2f(PBAR_WIDTH * _player.health() / Player::MAX_HEALTH, 20.f));
 
-    if (_state == State::GameOver || _state == State::Victory) return;
+    // Pause, game-over and victory screens: the game is frozen, only the buttons react
+    if (_state == State::Paused) {
+        _pause_menu.hover(mouse_position());
+        return;
+    }
+    if (_state == State::GameOver || _state == State::Victory) {
+        _end_menu.hover(mouse_position());
+        return;
+    }
 
     // ---- State: WaveBanner (showing "WAVE n") ----
     if (_state == State::WaveBanner) {
@@ -374,7 +475,7 @@ void PlayScene::update(const float& dt) {
     if (_base_health <= 0) {
         _base_health = 0;
         _state = State::GameOver;
-        show_banner("GAME OVER\nScore: " + std::to_string(_score) + "\nPress R to restart");
+        show_banner("GAME OVER\nScore: " + std::to_string(_score));
         return;
     }
 
@@ -382,7 +483,7 @@ void PlayScene::update(const float& dt) {
     if (_to_spawn == 0 && _enemies.empty()) {
         if (_wave >= TOTAL_WAVES) {
             _state = State::Victory;
-            show_banner("VICTORY!\nScore: " + std::to_string(_score) + "\nPress R to play again");
+            show_banner("VICTORY!\nScore: " + std::to_string(_score));
         }
         else {
             ++_wave;
@@ -396,12 +497,8 @@ void PlayScene::text_entered(sf::Uint32 unicode) {
     if (unicode >= 128) return;   // ignore anything that isn't a normal key
     char c = static_cast<char>(std::tolower(static_cast<unsigned char>(unicode)));
 
-    // After the game ends, R starts again
-    if (_state == State::GameOver || _state == State::Victory) {
-        if (c == 'r') start_round();
-        return;
-    }
-    if (_state != State::Fighting) return;                       // no typing during the banner
+    // Typing only works while fighting (not during banners, dodge mode, pause or game over)
+    if (_state != State::Fighting) return;
     if (!std::isalpha(static_cast<unsigned char>(c))) return;    // only letters count
 
     // Not typing any enemy yet? Lock onto the closest enemy whose word starts with this letter.
@@ -455,11 +552,19 @@ void PlayScene::render() {
     Renderer::queue(&_pbar_back);
     Renderer::queue(&_pbar_front);
     Renderer::queue(&_player_label);
+    Renderer::queue(&_hint_text);
     for (auto& e : _enemies) e->render();
     _debris.render();
     _player.render();
     if (_state == State::Dodging) Renderer::queue(&_dodge_text);
-    else if (_state != State::Fighting) Renderer::queue(&_banner_text);
+    else if (_state == State::WaveBanner || _state == State::GameOver || _state == State::Victory)
+        Renderer::queue(&_banner_text);
+    if (_state == State::GameOver || _state == State::Victory) _end_menu.render();
+    if (_state == State::Paused) {
+        Renderer::queue(&_dim);
+        Renderer::queue(&_paused_text);
+        _pause_menu.render();
+    }
 }
 
 void PlayScene::unload() {

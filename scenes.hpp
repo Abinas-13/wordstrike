@@ -5,6 +5,7 @@
 #include "enemy.hpp"
 #include "player.hpp"
 #include "debris.hpp"
+#include "menu.hpp"
 
 class MenuScene: public Scene{
 public:
@@ -13,9 +14,14 @@ public:
     void render() override;
     void load()override;
     void unload() override;
+    void enter() override;
+    void key_pressed(sf::Keyboard::Key key) override;
+    void mouse_clicked(const sf::Vector2f& position) override;
 private:
-    sf::Text _text;
+    void choose(int item);       // Play or Quit
+    sf::Text _text;              // the title
     sf::Font _font;
+    Menu _menu;                  // Play / Quit
 };
 
 
@@ -36,9 +42,12 @@ public:
     void load() override;
     void unload() override;
     void text_entered(sf::Uint32 unicode) override;
+    void enter() override;
+    void key_pressed(sf::Keyboard::Key key) override;
+    void mouse_clicked(const sf::Vector2f& position) override;
 private:
     // The game is always in exactly one of these states
-    enum class State { WaveBanner, Fighting, Dodging, Victory, GameOver };
+    enum class State { WaveBanner, Fighting, Dodging, Paused, Victory, GameOver };
 
     void start_round();
     void start_wave();
@@ -51,6 +60,10 @@ private:
     void begin_dodge(const sf::Vector2f& from, float typing_seconds, std::size_t letters);
     void update_dodge(float dt);
     void end_dodge();
+    void pause();
+    void resume();
+    void choose_pause(int item);         // Resume / Back to menu
+    void choose_end(int item);           // Restart / Back to menu
 
     sf::Font _font;
     std::vector<std::string> _short_words, _medium_words, _long_words;
@@ -86,6 +99,14 @@ private:
     float _type_time = 0.f;              // seconds spent typing the word you are locked onto
     float _dodge_timer = 0.f;            // seconds of dodging left
     float _dodge_age = 0.f;              // seconds since this dodge phase began
+
+    // ---- Pause and game-over menus ----
+    State _state_before_pause = State::Fighting;   // what to go back to when you resume
+    Menu _pause_menu;                    // Resume / Back to menu
+    Menu _end_menu;                      // Restart / Back to menu (game over and victory)
+    sf::RectangleShape _dim;             // dark layer over the game while paused
+    sf::Text _paused_text;
+    sf::Text _hint_text;                 // "Esc = pause"
 };
 
 struct Scenes{
