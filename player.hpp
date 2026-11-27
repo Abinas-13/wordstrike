@@ -54,6 +54,10 @@ public:
         return true;
     }
 
+    // The dodge phase is over: forget any leftover "safe time" from the last hit,
+// so the ship is visible while typing and the next dodge starts fresh.
+    void clear_cooldown() { _cooldown = 0.f; }
+
     void set_position(const sf::Vector2f& p) { _body.setPosition(p); }
     sf::Vector2f position() const { return _body.getPosition(); }
     float radius() const { return RADIUS; }

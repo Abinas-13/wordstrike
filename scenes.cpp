@@ -305,6 +305,7 @@ void PlayScene::update_dodge(float dt) {
 
 // Dodge time is up: the debris disappears, the ship goes home, typing mode resumes.
 void PlayScene::end_dodge() {
+    _player.clear_cooldown();
     _debris.clear();
     _player.set_position(_base.getPosition());
     _state = State::Fighting;
