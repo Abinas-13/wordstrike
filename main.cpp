@@ -6,6 +6,7 @@ using param = Parameters;
 
 int main(){
     InputManager::init();
+    InputManager::load_bindings();
     Scenes::menu = std::make_shared<MenuScene>();
     Scenes::menu->load();
     Scenes::steering = std::make_shared<SteeringScene>();
