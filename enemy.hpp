@@ -4,6 +4,9 @@
 #include <SFML/Graphics.hpp>
 #include "renderer.hpp"
 
+
+// The kinds of enemy the factory can make. More are added later.
+enum class EnemyType { Drifter };
 // One enemy: a red box with a word above it. It walks toward a target point (the base).
 // Other enemy types (zig-zagger, heavy, boss...) can later inherit from this class
 // and change update() to move in their own way.
