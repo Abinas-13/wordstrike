@@ -48,6 +48,8 @@ public:
         place_text();
     }
 
+    sf::Vector2f position() const { return _body.getPosition(); }
+
     float distance_to(const sf::Vector2f &point) const {
         sf::Vector2f d = point - _body.getPosition();
         return std::sqrt(d.x * d.x + d.y * d.y);

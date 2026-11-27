@@ -3,6 +3,8 @@
 #include <random>
 #include "game_system.hpp"
 #include "enemy.hpp"
+#include "player.hpp"
+#include "debris.hpp"
 
 class MenuScene: public Scene{
 public:
@@ -36,7 +38,7 @@ public:
     void text_entered(sf::Uint32 unicode) override;
 private:
     // The game is always in exactly one of these states
-    enum class State { WaveBanner, Fighting, Victory, GameOver };
+    enum class State { WaveBanner, Fighting, Dodging, Victory, GameOver };
 
     void start_round();
     void start_wave();
@@ -46,6 +48,9 @@ private:
     std::string pick_word();
     void show_banner(const std::string& text);
     void update_hud();
+    void begin_dodge(const sf::Vector2f& from, float typing_seconds, std::size_t letters);
+    void update_dodge(float dt);
+    void end_dodge();
 
     sf::Font _font;
     std::vector<std::string> _short_words, _medium_words, _long_words;
@@ -70,6 +75,17 @@ private:
     int _base_health = 100;
     int _score = 0;
     int _combo = 0;
+
+    // ---- Dodge mode ----
+    Player _player;                      // the Defender ship you steer while dodging
+    DebrisField _debris;                 // debris from destroyed enemies (Prabhsimran's area)
+    sf::RectangleShape _pbar_back;       // player health bar
+    sf::RectangleShape _pbar_front;
+    sf::Text _player_label;
+    sf::Text _dodge_text;                // "DODGE!  2.4 s"
+    float _type_time = 0.f;              // seconds spent typing the word you are locked onto
+    float _dodge_timer = 0.f;            // seconds of dodging left
+    float _dodge_age = 0.f;              // seconds since this dodge phase began
 };
 
 struct Scenes{
