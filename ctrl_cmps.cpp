@@ -7,22 +7,22 @@ using gs = GameSystem;
 using param = Parameters;
 
 // Checks keyboard and moves the player.
-void KeyboardMovementComponent::update(const float& dt) {
-    sf::Vector2f direction(0.0f, 0.0f);
-    if (InputManager::is_held(Action::MoveLeft)) {
-        direction.x -= 1.0f;
-    }
-    if (InputManager::is_held(Action::MoveRight)) {
-        direction.x += 1.0f;
-    }
-    if (InputManager::is_held(Action::MoveUp)) {
-        direction.y -= 1.0f;
-    }
-    if (InputManager::is_held(Action::MoveDown)) {
-        direction.y += 1.0f;
-    }
+void KeyboardMovementComponent::update(const float &dt) {
+  sf::Vector2f direction(0.0f, 0.0f);
+  if (InputManager::is_held(Action::MoveLeft)) {
+    direction.x -= 1.0f;
+  }
+  if (InputManager::is_held(Action::MoveRight)) {
+    direction.x += 1.0f;
+  }
+  if (InputManager::is_held(Action::MoveUp)) {
+    direction.y -= 1.0f;
+  }
+  if (InputManager::is_held(Action::MoveDown)) {
+    direction.y += 1.0f;
+  }
 
-    move(direction * _speed * dt);
+  move(direction * _speed * dt);
 }
 
 // Initialises the component.
