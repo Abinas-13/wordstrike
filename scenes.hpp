@@ -41,7 +41,7 @@ private:
     void start_round();
     void start_wave();
     void spawn_enemy();
-    std::shared_ptr<Enemy> make_enemy(const std::string& word,
+    std::shared_ptr<Enemy> make_enemy(EnemyType type, const std::string& word,
         const sf::Vector2f& start, float speed);
     std::string pick_word();
     void show_banner(const std::string& text);

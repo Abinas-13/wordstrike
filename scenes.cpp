@@ -6,6 +6,7 @@
 #include "ctrl_cmps.hpp"
 #include "ai_cmps.hpp"
 #include "game_parameters.hpp"
+#include "drifter.hpp"
 
 
 using gs = GameSystem;
@@ -166,9 +167,14 @@ void PlayScene::start_wave() {
 
 // This is the ONE place where enemies are created.
 // Later, other enemy types (zig-zagger, heavy, boss...) get created here.
-std::shared_ptr<Enemy> PlayScene::make_enemy(const std::string& word,
+std::shared_ptr<Enemy> PlayScene::make_enemy(EnemyType type, const std::string& word,
     const sf::Vector2f& start, float speed) {
-    return std::make_shared<Enemy>(word, start, _font, speed);
+    switch (type) {
+        // Zig-zagger, Heavy and Boss will each get their own case here
+    case EnemyType::Drifter:
+    default:
+        return std::make_shared<Drifter>(word, start, _font, speed);
+    }
 }
 
 // Pick a random word that suits the current wave
@@ -185,7 +191,7 @@ void PlayScene::spawn_enemy() {
     float a = angle(_rng);
     sf::Vector2f start(param::game_width / 2.f + std::cos(a) * 800.f,
         param::game_height / 2.f + std::sin(a) * 440.f);
-    _enemies.push_back(make_enemy(pick_word(), start, enemy_speed(_wave)));
+    _enemies.push_back(make_enemy(EnemyType::Drifter, pick_word(), start, enemy_speed(_wave)));
 }
 
 // Put a big message in the upper middle of the screen
