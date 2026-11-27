@@ -1,5 +1,6 @@
 #include <random>
 #include <cctype>
+#include <cstdio>
 #include "scenes.hpp"
 #include "renderer.hpp"
 #include "graphics_cmps.hpp"
@@ -16,11 +17,11 @@ std::shared_ptr<Scene> Scenes::menu;
 std::shared_ptr<Scene> Scenes::steering;
 std::shared_ptr<Scene> Scenes::play;
 
-void MenuScene::update(const float &dt) {
+void MenuScene::update(const float& dt) {
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Num1)) {
         gs::set_active_scene(Scenes::steering);
     }
-    if(sf::Keyboard::isKeyPressed(sf::Keyboard::Num2)){
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Num2)) {
         gs::set_active_scene(Scenes::play);
     }
     Scene::update(dt);
@@ -38,45 +39,45 @@ void MenuScene::load() {
     _text.setString("WORDSTRIKE (work in progress)\nPress 1 for Steering demo\nPress 2 for Typing test");
 }
 
-void MenuScene::unload(){}
+void MenuScene::unload() {}
 
 
-void SteeringScene::load(){
-  std::shared_ptr<Entity> player = make_entity();
-  player->set_position(sf::Vector2f(param::game_width / 2,
-                               param::game_height / 2));
-  std::shared_ptr<ShapeComponent> s = player->add_component<ShapeComponent>();
-  s->set_shape<sf::CircleShape>(10.0f);
-  s->get_shape().setFillColor(sf::Color::Red);
-  player->add_component<KeyboardMovementComponent>();
-  
-  // Setup C++ random number generation
+void SteeringScene::load() {
+    std::shared_ptr<Entity> player = make_entity();
+    player->set_position(sf::Vector2f(param::game_width / 2,
+        param::game_height / 2));
+    std::shared_ptr<ShapeComponent> s = player->add_component<ShapeComponent>();
+    s->set_shape<sf::CircleShape>(10.0f);
+    s->get_shape().setFillColor(sf::Color::Red);
+    player->add_component<KeyboardMovementComponent>();
+
+    // Setup C++ random number generation
     std::random_device dev;
-  std::default_random_engine engine(dev());
-  std::uniform_real_distribution<float> x_dist(0.0f,
-                                          param::game_width);
-  std::uniform_real_distribution<float> y_dist(0.0f,
-                                          param::game_height);
-  for (size_t n = 0; n < 100; ++n) {
-    std::shared_ptr<Entity> enemy = make_entity();
-    enemy->set_position(sf::Vector2f(x_dist(engine), y_dist(engine)));
-    std::shared_ptr<ShapeComponent> s = enemy->add_component<ShapeComponent>();
-    s->set_shape<sf::RectangleShape>(sf::Vector2f(10.0f, 10.0f));
-    s->get_shape().setFillColor(sf::Color::Blue);
-    enemy->add_component<SteeringComponent>(player.get(),50.f);
-  }
+    std::default_random_engine engine(dev());
+    std::uniform_real_distribution<float> x_dist(0.0f,
+        param::game_width);
+    std::uniform_real_distribution<float> y_dist(0.0f,
+        param::game_height);
+    for (size_t n = 0; n < 100; ++n) {
+        std::shared_ptr<Entity> enemy = make_entity();
+        enemy->set_position(sf::Vector2f(x_dist(engine), y_dist(engine)));
+        std::shared_ptr<ShapeComponent> s = enemy->add_component<ShapeComponent>();
+        s->set_shape<sf::RectangleShape>(sf::Vector2f(10.0f, 10.0f));
+        s->get_shape().setFillColor(sf::Color::Blue);
+        enemy->add_component<SteeringComponent>(player.get(), 50.f);
+    }
 }
 
-void SteeringScene::unload() { 
-    Scene::unload(); 
+void SteeringScene::unload() {
+    Scene::unload();
 }
 
-void SteeringScene::update(const float& dt) { 
-    Scene::update(dt); 
+void SteeringScene::update(const float& dt) {
+    Scene::update(dt);
 }
 
-void SteeringScene::render() { 
-    Scene::render(); 
+void SteeringScene::render() {
+    Scene::render();
 }
 
 // ---------------- Wordstrike: waves, scoring and combo ----------------
@@ -92,6 +93,23 @@ namespace {
     int   enemies_in_wave(int w) { return 3 + w; }                              // wave 1: 4, wave 10: 13
     float spawn_gap(int w) { return std::max(1.2f, 2.6f - 0.15f * w); }   // seconds between enemies
     float enemy_speed(int w) { return 55.f + 7.f * w; }                     // pixels per second
+
+    // Dodge mode
+    const float PBAR_WIDTH = 600.f;      // player health bar
+    const int   DEBRIS_DAMAGE = 10;      // player health lost per debris hit
+    const int   DEBRIS_PIECES = 14;      // pieces released by each destroyed enemy
+    const float DODGE_GRACE = 0.4f;      // seconds at the start of a dodge when you can't be hit
+    const float DODGE_MIN = 1.5f;        // shortest dodge phase (slow typing)
+    const float DODGE_MAX = 5.0f;        // longest dodge phase (fast typing)
+    const float FAST_TYPING = 0.15f;     // seconds per letter that earns the longest dodge
+    const float SLOW_TYPING = 0.80f;     // seconds per letter that earns the shortest dodge
+
+    // The faster the word was typed, the longer you get to dodge.
+    float dodge_time(float seconds_per_letter) {
+        float t = (SLOW_TYPING - seconds_per_letter) / (SLOW_TYPING - FAST_TYPING);   // 1 = very fast, 0 = very slow
+        t = std::clamp(t, 0.f, 1.f);
+        return DODGE_MIN + t * (DODGE_MAX - DODGE_MIN);
+    }
 }
 
 void PlayScene::load() {
@@ -143,6 +161,24 @@ void PlayScene::load() {
     _banner_text.setFont(_font);
     _banner_text.setCharacterSize(80);
 
+    // Player health bar (under the base bar)
+    _pbar_back.setSize(sf::Vector2f(PBAR_WIDTH, 20.f));
+    _pbar_back.setPosition((param::game_width - PBAR_WIDTH) / 2.f, 145.f);
+    _pbar_back.setFillColor(sf::Color(20, 60, 90));
+    _pbar_front.setPosition(_pbar_back.getPosition());
+    _pbar_front.setFillColor(sf::Color(0, 220, 255));
+
+    _player_label.setFont(_font);
+    _player_label.setCharacterSize(28);
+    _player_label.setString("PLAYER");
+    sf::FloatRect pl = _player_label.getLocalBounds();
+    _player_label.setOrigin(pl.left + pl.width / 2.f, 0.f);
+    _player_label.setPosition(param::game_width / 2.f, 106.f);
+
+    _dodge_text.setFont(_font);
+    _dodge_text.setCharacterSize(64);
+    _dodge_text.setFillColor(sf::Color(255, 140, 0));
+
     start_round();
 }
 
@@ -154,6 +190,9 @@ void PlayScene::start_round() {
     _score = 0;
     _combo = 0;
     _wave = 1;
+    _player.reset(_base.getPosition());
+    _debris.clear();
+    _type_time = 0.f;
     start_wave();
 }
 
@@ -213,9 +252,68 @@ void PlayScene::update_hud() {
     _wave_text.setPosition(param::game_width - 40.f, 30.f);
 }
 
+// An enemy was destroyed: debris bursts out of it and the dodge phase starts.
+// The faster the word was typed, the longer the dodge phase lasts.
+void PlayScene::begin_dodge(const sf::Vector2f& from, float typing_seconds, std::size_t letters) {
+    float gaps = letters > 1 ? static_cast<float>(letters - 1) : 1.f;   // time between the first and last letter
+    _dodge_timer = dodge_time(typing_seconds / gaps);
+    _dodge_age = 0.f;
+    _player.set_position(_base.getPosition());
+    _debris.release(from, _player.position(), DEBRIS_PIECES);
+    _state = State::Dodging;
+}
+
+// One frame of dodge mode: enemies are frozen, you steer away from the debris.
+void PlayScene::update_dodge(float dt) {
+    // Steer with the arrow keys (temporary: Prathana's input manager will replace this)
+    sf::Vector2f dir(0.f, 0.f);
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left))  dir.x -= 1.f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right)) dir.x += 1.f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Up))    dir.y -= 1.f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Down))  dir.y += 1.f;
+    _player.update(dt, dir, sf::FloatRect(0.f, 0.f, static_cast<float>(param::game_width),
+        static_cast<float>(param::game_height)));
+
+    _debris.update(dt);
+    _dodge_age += dt;
+    if (_dodge_age > DODGE_GRACE && _debris.hits(_player.position(), _player.radius())) {
+        _player.hit(DEBRIS_DAMAGE);          // does nothing while you are still safe from the last hit
+    }
+
+    // Player health gone = game over
+    if (_player.dead()) {
+        _state = State::GameOver;
+        show_banner("GAME OVER\nScore: " + std::to_string(_score) + "\nPress R to restart");
+        return;
+    }
+
+    // Dodge time up = back to typing
+    _dodge_timer -= dt;
+    if (_dodge_timer <= 0.f) {
+        end_dodge();
+        return;
+    }
+
+    // Countdown on screen
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "DODGE!  %.1f s", _dodge_timer);
+    _dodge_text.setString(buf);
+    sf::FloatRect b = _dodge_text.getLocalBounds();
+    _dodge_text.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+    _dodge_text.setPosition(param::game_width / 2.f, param::game_height / 2.f - 190.f);
+}
+
+// Dodge time is up: the debris disappears, the ship goes home, typing mode resumes.
+void PlayScene::end_dodge() {
+    _debris.clear();
+    _player.set_position(_base.getPosition());
+    _state = State::Fighting;
+}
+
 void PlayScene::update(const float& dt) {
     // The health bar always matches the base health
     _bar_front.setSize(sf::Vector2f(BAR_WIDTH * _base_health / BASE_MAX_HEALTH, 30.f));
+    _pbar_front.setSize(sf::Vector2f(PBAR_WIDTH * _player.health() / Player::MAX_HEALTH, 20.f));
 
     if (_state == State::GameOver || _state == State::Victory) return;
 
@@ -230,8 +328,15 @@ void PlayScene::update(const float& dt) {
         return;
     }
 
+    // ---- State: Dodging (enemies freeze, you steer the ship away from the debris) ----
+    if (_state == State::Dodging) {
+        update_dodge(dt);
+        return;
+    }
+
     // ---- State: Fighting ----
     sf::Vector2f base_pos = _base.getPosition();
+    if (_locked) _type_time += dt;           // how long you have been typing this word
 
     // 1. Spawn the next enemy of this wave when the timer runs out
     if (_to_spawn > 0) {
@@ -304,7 +409,10 @@ void PlayScene::text_entered(sf::Uint32 unicode) {
                 }
             }
         }
-        if (_locked) _locked->set_locked(true);
+        if (_locked) {
+            _locked->set_locked(true);
+            _type_time = 0.f;                // start timing this word
+        }
     }
 
     if (_locked && _locked->next_char() == c) {
@@ -314,9 +422,12 @@ void PlayScene::text_entered(sf::Uint32 unicode) {
             ++_combo;
             // Longer words are worth more, and a higher combo multiplies the points
             _score += static_cast<int>(_locked->length()) * 10 * (1 + _combo / 5);
+            sf::Vector2f where = _locked->position();         // where it blew up
+            std::size_t letters = _locked->length();
             _enemies.erase(std::remove(_enemies.begin(), _enemies.end(), _locked), _enemies.end());
             _locked.reset();
             update_hud();
+            begin_dodge(where, _type_time, letters);           // debris bursts out: dodge mode!
         }
     }
     else {
@@ -334,12 +445,19 @@ void PlayScene::render() {
     Renderer::queue(&_score_text);
     Renderer::queue(&_combo_text);
     Renderer::queue(&_wave_text);
+    Renderer::queue(&_pbar_back);
+    Renderer::queue(&_pbar_front);
+    Renderer::queue(&_player_label);
     for (auto& e : _enemies) e->render();
-    if (_state != State::Fighting) Renderer::queue(&_banner_text);
+    _debris.render();
+    _player.render();
+    if (_state == State::Dodging) Renderer::queue(&_dodge_text);
+    else if (_state != State::Fighting) Renderer::queue(&_banner_text);
 }
 
 void PlayScene::unload() {
     _enemies.clear();
     _locked.reset();
+    _debris.clear();
     Scene::unload();
 }
