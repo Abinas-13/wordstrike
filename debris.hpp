@@ -17,7 +17,9 @@ class DebrisField {
 public:
     // An enemy was destroyed at `origin`: burst `count` pieces out from there,
     // aimed roughly at `target` (where the player is).
-    void release(const sf::Vector2f& origin, const sf::Vector2f& target, int count) {
+    // speed_scale makes the pieces slower (below 1) or faster (above 1): fast typing = slow, easy debris.
+    void release(const sf::Vector2f &origin, const sf::Vector2f &target, int count,
+                 float speed_scale = 1.f) {
         sf::Vector2f to_target = target - origin;
         float base_angle = std::atan2(to_target.y, to_target.x);
         std::uniform_real_distribution<float> spread(-0.7f, 0.7f);     // about +-40 degrees
@@ -31,7 +33,7 @@ public:
             p.shape.setPosition(origin);
             p.shape.setFillColor(sf::Color(255, 140, 0));
             float a = base_angle + spread(_rng);
-            p.velocity = sf::Vector2f(std::cos(a), std::sin(a)) * speed(_rng);
+            p.velocity = sf::Vector2f(std::cos(a), std::sin(a)) * speed(_rng) * speed_scale;
             p.spin = spin(_rng);
             _pieces.push_back(p);
         }
@@ -41,25 +43,25 @@ public:
     void update(float dt) {
         const float w = static_cast<float>(Parameters::game_width);
         const float h = static_cast<float>(Parameters::game_height);
-        for (auto& p : _pieces) {
+        for (auto &p : _pieces) {
             p.shape.move(p.velocity * dt);
             p.shape.rotate(p.spin * dt);
             sf::Vector2f pos = p.shape.getPosition();
             // Bounce off the edges of the screen
-            if (pos.x < HALF && p.velocity.x < 0.f) p.velocity.x = -p.velocity.x;
+            if (pos.x < HALF  && p.velocity.x < 0.f) p.velocity.x = -p.velocity.x;
             if (pos.x > w - HALF && p.velocity.x > 0.f) p.velocity.x = -p.velocity.x;
-            if (pos.y < HALF && p.velocity.y < 0.f) p.velocity.y = -p.velocity.y;
+            if (pos.y < HALF  && p.velocity.y < 0.f) p.velocity.y = -p.velocity.y;
             if (pos.y > h - HALF && p.velocity.y > 0.f) p.velocity.y = -p.velocity.y;
         }
     }
 
     void render() {
-        for (auto& p : _pieces) Renderer::queue(&p.shape);
+        for (auto &p : _pieces) Renderer::queue(&p.shape);
     }
 
     // Is any piece touching this circle? (used to check if the player got hit)
-    bool hits(const sf::Vector2f& pos, float radius) const {
-        for (const auto& p : _pieces) {
+    bool hits(const sf::Vector2f &pos, float radius) const {
+        for (const auto &p : _pieces) {
             sf::Vector2f d = p.shape.getPosition() - pos;
             float reach = radius + HALF;
             if (d.x * d.x + d.y * d.y <= reach * reach) return true;
@@ -82,5 +84,5 @@ private:
     };
 
     std::vector<Piece> _pieces;
-    std::mt19937 _rng{ std::random_device{}() };
+    std::mt19937 _rng{std::random_device{}()};
 };
