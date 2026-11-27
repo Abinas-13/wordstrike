@@ -1,5 +1,10 @@
 #pragma once
+#include <algorithm>
+#include <random>
 #include "game_system.hpp"
+#include "enemy.hpp"
+#include "player.hpp"
+#include "debris.hpp"
 
 class MenuScene: public Scene{
 public:
@@ -32,17 +37,57 @@ public:
     void unload() override;
     void text_entered(sf::Uint32 unicode) override;
 private:
-    void next_word();
+    // The game is always in exactly one of these states
+    enum class State { WaveBanner, Fighting, Dodging, Victory, GameOver };
+
+    void start_round();
+    void start_wave();
+    void spawn_enemy();
+    std::shared_ptr<Enemy> make_enemy(EnemyType type, const std::string& word,
+        const sf::Vector2f& start, float speed);
+    std::string pick_word();
+    void show_banner(const std::string& text);
+    void update_hud();
+    void begin_dodge(const sf::Vector2f& from, float typing_seconds, std::size_t letters);
+    void update_dodge(float dt);
+    void end_dodge();
+
     sf::Font _font;
-    sf::Text _target_text;   // the word you need to type (white)
-    sf::Text _typed_text;    // the part you've typed so far (green), drawn on top
+    std::vector<std::string> _short_words, _medium_words, _long_words;
+    std::vector<std::shared_ptr<Enemy>> _enemies;
+    std::shared_ptr<Enemy> _locked;      // the enemy you are typing right now
+
+    sf::CircleShape _base;
+    sf::RectangleShape _bar_back;
+    sf::RectangleShape _bar_front;
+    sf::Text _base_label;
     sf::Text _score_text;
-    std::vector<std::string> _words;
-    std::string _target;
-    std::string _typed;
-    int _index = 0;
+    sf::Text _combo_text;
+    sf::Text _wave_text;
+    sf::Text _banner_text;               // "WAVE 3", "GAME OVER", "VICTORY!"
+
+    std::mt19937 _rng{ std::random_device{}() };
+    State _state = State::WaveBanner;
+    float _spawn_timer = 0.f;
+    float _banner_timer = 0.f;
+    int _to_spawn = 0;                   // enemies of this wave still to appear
+    int _wave = 1;
+    int _base_health = 100;
     int _score = 0;
+    int _combo = 0;
+
+    // ---- Dodge mode ----
+    Player _player;                      // the Defender ship you steer while dodging
+    DebrisField _debris;                 // debris from destroyed enemies (Prabhsimran's area)
+    sf::RectangleShape _pbar_back;       // player health bar
+    sf::RectangleShape _pbar_front;
+    sf::Text _player_label;
+    sf::Text _dodge_text;                // "DODGE!  2.4 s"
+    float _type_time = 0.f;              // seconds spent typing the word you are locked onto
+    float _dodge_timer = 0.f;            // seconds of dodging left
+    float _dodge_age = 0.f;              // seconds since this dodge phase began
 };
+
 struct Scenes{
     static std::shared_ptr<Scene> menu;
     static std::shared_ptr<Scene> steering;

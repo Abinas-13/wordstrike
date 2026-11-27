@@ -1,11 +1,13 @@
 #include <random>
 #include <cctype>
+#include <cstdio>
 #include "scenes.hpp"
 #include "renderer.hpp"
 #include "graphics_cmps.hpp"
 #include "ctrl_cmps.hpp"
 #include "ai_cmps.hpp"
 #include "game_parameters.hpp"
+#include "drifter.hpp"
 
 
 using gs = GameSystem;
@@ -77,75 +79,392 @@ void SteeringScene::update(const float& dt) {
 void SteeringScene::render() { 
     Scene::render(); 
 }
-// ---------------- Wordstrike: first typing test ----------------
+
+// ---------------- Wordstrike: waves, scoring and combo ----------------
+
+namespace {
+    const float BAR_WIDTH = 600.f;
+    const int   BASE_MAX_HEALTH = 100;
+    const float BASE_RADIUS = 60.f;
+    const int   TOTAL_WAVES = 10;
+    const float BANNER_TIME = 2.0f;      // seconds the "WAVE n" banner is shown
+
+    // How hard is wave w? (w goes from 1 to 10)
+    int   enemies_in_wave(int w) { return 3 + w; }                              // wave 1: 4, wave 10: 13
+    float spawn_gap(int w) { return std::max(1.2f, 2.6f - 0.15f * w); }   // seconds between enemies
+    float enemy_speed(int w) { return 55.f + 7.f * w; }                     // pixels per second
+
+    // Dodge mode
+    const float PBAR_WIDTH = 600.f;      // player health bar
+    const int   DEBRIS_DAMAGE = 10;      // player health lost per debris hit
+    const float DODGE_TIME = 3.5f;       // every dodge phase lasts this long
+    const float DODGE_GRACE = 0.4f;      // seconds at the start of a dodge when you can't be hit
+    const float FAST_TYPING = 0.15f;     // seconds per letter that counts as very fast typing
+    const float SLOW_TYPING = 0.80f;     // seconds per letter that counts as slow typing
+    const int   PIECES_FAST = 8;         // debris pieces after very fast typing (easy)
+    const int   PIECES_SLOW = 18;        // debris pieces after slow typing (hard)
+    const float SPEED_FAST = 0.6f;       // debris speed multiplier after very fast typing (slow debris)
+    const float SPEED_SLOW = 1.4f;       // debris speed multiplier after slow typing (fast debris)
+
+    // How slowly was the word typed? 0 = very fast ... 1 = slow
+    float slowness(float seconds_per_letter) {
+        float t = (seconds_per_letter - FAST_TYPING) / (SLOW_TYPING - FAST_TYPING);
+        return std::clamp(t, 0.f, 1.f);
+    }
+}
 
 void PlayScene::load() {
     _font.loadFromFile("resources/fonts/RobotoMono-Regular.ttf");
-    _words = { "storm", "blast", "dodge", "typing", "debris",
-              "shield", "rocket", "alien", "turbo", "strike" };
 
-    _target_text.setFont(_font);
-    _target_text.setCharacterSize(120);
-    _target_text.setFillColor(sf::Color::White);
+    // Short words early, long words later
+    _short_words = { "cat", "dog", "fox", "star", "moon", "fire", "wind", "rock", "sand", "bolt",
+                    "dust", "wave", "iron", "lava", "beam", "fuel", "gear", "hive", "knot", "jade" };
+    _medium_words = { "storm", "blast", "dodge", "debris", "shield", "rocket", "alien", "turbo",
+                     "strike", "comet", "laser", "orbit", "pixel", "cyber", "plasma", "vector",
+                     "engine", "signal", "galaxy", "meteor", "thrust", "radar", "falcon",
+                     "nebula", "photon", "cannon", "bullet", "tunnel", "danger" };
+    _long_words = { "asteroid", "gravity", "universe", "overdrive", "firewall", "hurricane",
+                   "horizon", "thunder", "missile", "voltage", "quantum", "blizzard",
+                   "inferno", "stardust", "wildfire", "cosmonaut" };
 
-    _typed_text.setFont(_font);
-    _typed_text.setCharacterSize(120);
-    _typed_text.setFillColor(sf::Color::Green);
+    // The base in the middle of the screen
+    _base.setRadius(BASE_RADIUS);
+    _base.setOrigin(BASE_RADIUS, BASE_RADIUS);
+    _base.setPosition(param::game_width / 2.f, param::game_height / 2.f);
+    _base.setFillColor(sf::Color(60, 120, 255));
+
+    // Base health bar (dark red behind, green in front)
+    _bar_back.setSize(sf::Vector2f(BAR_WIDTH, 30.f));
+    _bar_back.setPosition((param::game_width - BAR_WIDTH) / 2.f, 70.f);
+    _bar_back.setFillColor(sf::Color(120, 20, 20));
+    _bar_front.setPosition(_bar_back.getPosition());
+    _bar_front.setFillColor(sf::Color(40, 200, 80));
+
+    _base_label.setFont(_font);
+    _base_label.setCharacterSize(36);
+    _base_label.setString("BASE");
+    sf::FloatRect lb = _base_label.getLocalBounds();
+    _base_label.setOrigin(lb.left + lb.width / 2.f, 0.f);
+    _base_label.setPosition(param::game_width / 2.f, 25.f);
 
     _score_text.setFont(_font);
     _score_text.setCharacterSize(48);
     _score_text.setPosition(40.f, 30.f);
 
-    _index = 0;
-    _score = 0;
-    _score_text.setString("Words destroyed: 0");
-    next_word();
+    _combo_text.setFont(_font);
+    _combo_text.setCharacterSize(36);
+    _combo_text.setFillColor(sf::Color(255, 200, 0));
+    _combo_text.setPosition(40.f, 95.f);
+
+    _wave_text.setFont(_font);
+    _wave_text.setCharacterSize(48);
+
+    _banner_text.setFont(_font);
+    _banner_text.setCharacterSize(80);
+
+    // Player health bar (under the base bar)
+    _pbar_back.setSize(sf::Vector2f(PBAR_WIDTH, 20.f));
+    _pbar_back.setPosition((param::game_width - PBAR_WIDTH) / 2.f, 145.f);
+    _pbar_back.setFillColor(sf::Color(20, 60, 90));
+    _pbar_front.setPosition(_pbar_back.getPosition());
+    _pbar_front.setFillColor(sf::Color(0, 220, 255));
+
+    _player_label.setFont(_font);
+    _player_label.setCharacterSize(28);
+    _player_label.setString("PLAYER");
+    sf::FloatRect pl = _player_label.getLocalBounds();
+    _player_label.setOrigin(pl.left + pl.width / 2.f, 0.f);
+    _player_label.setPosition(param::game_width / 2.f, 106.f);
+
+    _dodge_text.setFont(_font);
+    _dodge_text.setCharacterSize(64);
+    _dodge_text.setFillColor(sf::Color(255, 140, 0));
+
+    start_round();
 }
 
-void PlayScene::next_word() {
-    _target = _words[_index % _words.size()];
-    ++_index;
-    _typed.clear();
-    _target_text.setString(_target);
-    _typed_text.setString("");
+// Start a brand new game
+void PlayScene::start_round() {
+    _enemies.clear();
+    _locked.reset();
+    _base_health = BASE_MAX_HEALTH;
+    _score = 0;
+    _combo = 0;
+    _wave = 1;
+    _player.reset(_base.getPosition());
+    _debris.clear();
+    _type_time = 0.f;
+    start_wave();
+}
 
-    // Put the word in the middle of the screen
-    sf::FloatRect b = _target_text.getLocalBounds();
-    _target_text.setOrigin(b.left + b.width / 2.f, 0.f);
-    _target_text.setPosition(param::game_width / 2.f, param::game_height / 2.f - 60.f);
-    // The green text sits exactly on top of the white text
-    _typed_text.setOrigin(_target_text.getOrigin());
-    _typed_text.setPosition(_target_text.getPosition());
+// Show the "WAVE n" banner. When it runs out, update() starts the fighting.
+void PlayScene::start_wave() {
+    _state = State::WaveBanner;
+    _banner_timer = BANNER_TIME;
+    show_banner("WAVE " + std::to_string(_wave));
+    update_hud();
+}
+
+// This is the ONE place where enemies are created.
+// Later, other enemy types (zig-zagger, heavy, boss...) get created here.
+std::shared_ptr<Enemy> PlayScene::make_enemy(EnemyType type, const std::string& word,
+    const sf::Vector2f& start, float speed) {
+    switch (type) {
+        // Zig-zagger, Heavy and Boss will each get their own case here
+    case EnemyType::Drifter:
+    default:
+        return std::make_shared<Drifter>(word, start, _font, speed);
+    }
+}
+
+// Pick a random word that suits the current wave
+std::string PlayScene::pick_word() {
+    const std::vector<std::string>& list =
+        _wave <= 3 ? _short_words : (_wave <= 7 ? _medium_words : _long_words);
+    std::uniform_int_distribution<std::size_t> pick(0, list.size() - 1);
+    return list[pick(_rng)];
+}
+
+// Create one enemy at a random spot on a big oval around the screen
+void PlayScene::spawn_enemy() {
+    std::uniform_real_distribution<float> angle(0.f, 6.2831853f);
+    float a = angle(_rng);
+    sf::Vector2f start(param::game_width / 2.f + std::cos(a) * 800.f,
+        param::game_height / 2.f + std::sin(a) * 440.f);
+    _enemies.push_back(make_enemy(EnemyType::Drifter, pick_word(), start, enemy_speed(_wave)));
+}
+
+// Put a big message in the upper middle of the screen
+void PlayScene::show_banner(const std::string& text) {
+    _banner_text.setString(text);
+    sf::FloatRect b = _banner_text.getLocalBounds();
+    _banner_text.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+    _banner_text.setPosition(param::game_width / 2.f, param::game_height / 2.f - 190.f);
+}
+
+// Refresh the score, combo and wave texts
+void PlayScene::update_hud() {
+    _score_text.setString("Score: " + std::to_string(_score));
+    _combo_text.setString("Combo: " + std::to_string(_combo) +
+        "  (x" + std::to_string(1 + _combo / 5) + ")");
+    _wave_text.setString("Wave " + std::to_string(_wave) + " / " + std::to_string(TOTAL_WAVES));
+    sf::FloatRect wb = _wave_text.getLocalBounds();
+    _wave_text.setOrigin(wb.left + wb.width, 0.f);          // right-aligned
+    _wave_text.setPosition(param::game_width - 40.f, 30.f);
+}
+
+// An enemy was destroyed: debris bursts out of it and the dodge phase starts.
+// The faster the word was typed, the slower and thinner the debris: fast typing buys
+// you more time to react before the debris reaches you.
+void PlayScene::begin_dodge(const sf::Vector2f& from, float typing_seconds, std::size_t letters) {
+    float gaps = letters > 1 ? static_cast<float>(letters - 1) : 1.f;   // time between the first and last letter
+    float slow = slowness(typing_seconds / gaps);                       // 0 = very fast typing, 1 = slow typing
+    int pieces = PIECES_FAST + static_cast<int>((PIECES_SLOW - PIECES_FAST) * slow + 0.5f);
+    float speed = SPEED_FAST + (SPEED_SLOW - SPEED_FAST) * slow;
+
+    _dodge_timer = DODGE_TIME;
+    _dodge_age = 0.f;
+    _player.set_position(_base.getPosition());
+    _debris.release(from, _player.position(), pieces, speed);
+    _state = State::Dodging;
+}
+
+// One frame of dodge mode: enemies are frozen, you steer away from the debris.
+void PlayScene::update_dodge(float dt) {
+    // Steer with the arrow keys (temporary: Prathana's input manager will replace this)
+    sf::Vector2f dir(0.f, 0.f);
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left))  dir.x -= 1.f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right)) dir.x += 1.f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Up))    dir.y -= 1.f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Down))  dir.y += 1.f;
+    _player.update(dt, dir, sf::FloatRect(0.f, 0.f, static_cast<float>(param::game_width),
+                                          static_cast<float>(param::game_height)));
+
+    _debris.update(dt);
+    _dodge_age += dt;
+    if (_dodge_age > DODGE_GRACE && _debris.hits(_player.position(), _player.radius())) {
+        _player.hit(DEBRIS_DAMAGE);          // does nothing while you are still safe from the last hit
+    }
+
+    // Player health gone = game over
+    if (_player.dead()) {
+        _state = State::GameOver;
+        show_banner("GAME OVER\nScore: " + std::to_string(_score) + "\nPress R to restart");
+        return;
+    }
+
+    // Dodge time up = back to typing
+    _dodge_timer -= dt;
+    if (_dodge_timer <= 0.f) {
+        end_dodge();
+        return;
+    }
+
+    // Countdown on screen
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "DODGE!  %.1f s", _dodge_timer);
+    _dodge_text.setString(buf);
+    sf::FloatRect b = _dodge_text.getLocalBounds();
+    _dodge_text.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+    _dodge_text.setPosition(param::game_width / 2.f, param::game_height / 2.f - 190.f);
+}
+
+// Dodge time is up: the debris disappears, the ship goes home, typing mode resumes.
+void PlayScene::end_dodge() {
+    _player.clear_cooldown();
+    _debris.clear();
+    _player.set_position(_base.getPosition());
+    _state = State::Fighting;
+}
+
+void PlayScene::update(const float& dt) {
+    // The health bar always matches the base health
+    _bar_front.setSize(sf::Vector2f(BAR_WIDTH * _base_health / BASE_MAX_HEALTH, 30.f));
+    _pbar_front.setSize(sf::Vector2f(PBAR_WIDTH * _player.health() / Player::MAX_HEALTH, 20.f));
+
+    if (_state == State::GameOver || _state == State::Victory) return;
+
+    // ---- State: WaveBanner (showing "WAVE n") ----
+    if (_state == State::WaveBanner) {
+        _banner_timer -= dt;
+        if (_banner_timer <= 0.f) {
+            _state = State::Fighting;
+            _to_spawn = enemies_in_wave(_wave);
+            _spawn_timer = spawn_gap(_wave);      // so the first enemy appears straight away
+        }
+        return;
+    }
+
+    // ---- State: Dodging (enemies freeze, you steer the ship away from the debris) ----
+    if (_state == State::Dodging) {
+        update_dodge(dt);
+        return;
+    }
+
+    // ---- State: Fighting ----
+    sf::Vector2f base_pos = _base.getPosition();
+    if (_locked) _type_time += dt;           // how long you have been typing this word
+
+    // 1. Spawn the next enemy of this wave when the timer runs out
+    if (_to_spawn > 0) {
+        _spawn_timer += dt;
+        if (_spawn_timer >= spawn_gap(_wave)) {
+            _spawn_timer = 0.f;
+            spawn_enemy();
+            --_to_spawn;
+        }
+    }
+
+    // 2. Move every enemy. One that reaches the base hurts it and breaks your combo.
+    for (std::size_t i = 0; i < _enemies.size(); ) {
+        _enemies[i]->update(dt, base_pos);
+        if (_enemies[i]->reached(base_pos, BASE_RADIUS)) {
+            _base_health -= _enemies[i]->damage();
+            _combo = 0;
+            update_hud();
+            if (_enemies[i] == _locked) _locked.reset();
+            _enemies.erase(_enemies.begin() + i);   // the next enemy slides into slot i
+        }
+        else {
+            ++i;
+        }
+    }
+
+    // 3. Base destroyed?
+    if (_base_health <= 0) {
+        _base_health = 0;
+        _state = State::GameOver;
+        show_banner("GAME OVER\nScore: " + std::to_string(_score) + "\nPress R to restart");
+        return;
+    }
+
+    // 4. Wave finished? (everything has appeared and everything is destroyed)
+    if (_to_spawn == 0 && _enemies.empty()) {
+        if (_wave >= TOTAL_WAVES) {
+            _state = State::Victory;
+            show_banner("VICTORY!\nScore: " + std::to_string(_score) + "\nPress R to play again");
+        }
+        else {
+            ++_wave;
+            _base_health = std::min(BASE_MAX_HEALTH, _base_health + 10);   // small repair between waves
+            start_wave();
+        }
+    }
 }
 
 void PlayScene::text_entered(sf::Uint32 unicode) {
     if (unicode >= 128) return;   // ignore anything that isn't a normal key
     char c = static_cast<char>(std::tolower(static_cast<unsigned char>(unicode)));
 
-    // Is this the next letter of the word?
-    if (c == _target[_typed.size()]) {
-        _typed += c;
-        _typed_text.setString(_typed);
-        if (_typed == _target) {            // whole word typed = enemy destroyed
-            ++_score;
-            _score_text.setString("Words destroyed: " + std::to_string(_score));
-            next_word();
+    // After the game ends, R starts again
+    if (_state == State::GameOver || _state == State::Victory) {
+        if (c == 'r') start_round();
+        return;
+    }
+    if (_state != State::Fighting) return;                       // no typing during the banner
+    if (!std::isalpha(static_cast<unsigned char>(c))) return;    // only letters count
+
+    // Not typing any enemy yet? Lock onto the closest enemy whose word starts with this letter.
+    if (!_locked) {
+        float best = 1e9f;
+        for (auto& e : _enemies) {
+            if (e->next_char() == c) {
+                float d = e->distance_to(_base.getPosition());
+                if (d < best) {
+                    best = d;
+                    _locked = e;
+                }
+            }
+        }
+        if (_locked) {
+            _locked->set_locked(true);
+            _type_time = 0.f;                // start timing this word
         }
     }
-    // (wrong letters do nothing for now - later they will cost you)
-}
 
-void PlayScene::update(const float& dt) {
-    Scene::update(dt);
+    if (_locked && _locked->next_char() == c) {
+        // Right letter
+        _locked->type_next();
+        if (_locked->finished()) {          // whole word typed = enemy destroyed
+            ++_combo;
+            // Longer words are worth more, and a higher combo multiplies the points
+            _score += static_cast<int>(_locked->length()) * 10 * (1 + _combo / 5);
+            sf::Vector2f where = _locked->position();         // where it blew up
+            std::size_t letters = _locked->length();
+            _enemies.erase(std::remove(_enemies.begin(), _enemies.end(), _locked), _enemies.end());
+            _locked.reset();
+            update_hud();
+            begin_dodge(where, _type_time, letters);           // debris bursts out: dodge mode!
+        }
+    }
+    else {
+        // Wrong letter: the combo is lost
+        _combo = 0;
+        update_hud();
+    }
 }
 
 void PlayScene::render() {
-    Renderer::queue(&_target_text);
-    Renderer::queue(&_typed_text);
+    Renderer::queue(&_base);
+    Renderer::queue(&_bar_back);
+    Renderer::queue(&_bar_front);
+    Renderer::queue(&_base_label);
     Renderer::queue(&_score_text);
-    Scene::render();
+    Renderer::queue(&_combo_text);
+    Renderer::queue(&_wave_text);
+    Renderer::queue(&_pbar_back);
+    Renderer::queue(&_pbar_front);
+    Renderer::queue(&_player_label);
+    for (auto& e : _enemies) e->render();
+    _debris.render();
+    _player.render();
+    if (_state == State::Dodging) Renderer::queue(&_dodge_text);
+    else if (_state != State::Fighting) Renderer::queue(&_banner_text);
 }
 
 void PlayScene::unload() {
+    _enemies.clear();
+    _locked.reset();
+    _debris.clear();
     Scene::unload();
 }
