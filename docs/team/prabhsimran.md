@@ -1,8 +1,5 @@
-\# Prabhsimran Singh
+# Prabhsimran Singh
 
-
-
-\- Role: Enemies and debris physics
-
-\- GitHub username: PrabhsimranSingh1
+- Role: Enemies and debris physics
+- GitHub username: PrabhsimranSingh1
 
