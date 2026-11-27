@@ -35,7 +35,6 @@ add_executable(ai_movement
     ai_cmps.cpp
     graphics_cmps.cpp
     input_manager.cpp
-    input_manager.cpp
     save_manager.cpp
     graphics_settings.cpp)
 target_include_directories(ai_movement PRIVATE ${SFML_INCS} engine)
