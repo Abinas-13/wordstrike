@@ -86,7 +86,7 @@ namespace {
     const float BAR_WIDTH = 600.f;
     const int   BASE_MAX_HEALTH = 100;
     const float BASE_RADIUS = 60.f;
-    const int   TOTAL_WAVES = 2;
+    const int   TOTAL_WAVES = 10;
     const float BANNER_TIME = 2.0f;      // seconds the "WAVE n" banner is shown
 
     // How hard is wave w? (w goes from 1 to 10)
