@@ -7,6 +7,7 @@
 #include "ctrl_cmps.hpp"
 #include "ai_cmps.hpp"
 #include "game_parameters.hpp"
+#include "zigzagger.hpp"
 #include "drifter.hpp"
 
 
@@ -253,10 +254,12 @@ void PlayScene::start_wave() {
 
 // This is the ONE place where enemies are created.
 // Later, other enemy types (zig-zagger, heavy, boss...) get created here.
+
 std::shared_ptr<Enemy> PlayScene::make_enemy(EnemyType type, const std::string& word,
     const sf::Vector2f& start, float speed) {
     switch (type) {
-        // Zig-zagger, Heavy and Boss will each get their own case here
+    case EnemyType::ZigZagger:
+        return std::make_shared<ZigZagger>(word, start, _font, speed);
     case EnemyType::Drifter:
     default:
         return std::make_shared<Drifter>(word, start, _font, speed);
@@ -277,7 +280,13 @@ void PlayScene::spawn_enemy() {
     float a = angle(_rng);
     sf::Vector2f start(param::game_width / 2.f + std::cos(a) * 800.f,
         param::game_height / 2.f + std::sin(a) * 440.f);
-    _enemies.push_back(make_enemy(EnemyType::Drifter, pick_word(), start, enemy_speed(_wave)));
+
+    // From wave 4, about half the enemies are Zig-zaggers
+    EnemyType type = EnemyType::Drifter;
+    std::uniform_int_distribution<int> coin(0, 1);
+    if (_wave >= 1 && coin(_rng) == 1) type = EnemyType::ZigZagger;
+
+    _enemies.push_back(make_enemy(type, pick_word(), start, enemy_speed(_wave)));
 }
 
 // Put a big message in the upper middle of the screen
