@@ -9,6 +9,7 @@
 #include "game_parameters.hpp"
 #include "zigzagger.hpp"
 #include "heavy.hpp"
+#include "boss.hpp"
 #include "drifter.hpp"
 #include "input_manager.hpp"
 
@@ -266,6 +267,8 @@ std::shared_ptr<Enemy> PlayScene::make_enemy(EnemyType type, const std::string& 
         return std::make_shared<ZigZagger>(word, start, _font, speed);
     case EnemyType::Heavy:
         return std::make_shared<Heavy>(word, start, _font, speed);
+    case EnemyType::Boss:
+        return std::make_shared<Boss>(word, start, _font, speed);
     case EnemyType::Drifter:
     default:
         return std::make_shared<Drifter>(word, start, _font, speed);
@@ -302,6 +305,14 @@ void PlayScene::spawn_enemy() {
     if (type == EnemyType::Heavy) {
         std::uniform_int_distribution<std::size_t> pick(0, _long_words.size() - 1);
         word = _long_words[pick(_rng)];
+    }
+
+    // The last enemy of wave 10 is the Boss, with a very long word
+    if (_wave == TOTAL_WAVES && _to_spawn == 1) {
+        type = EnemyType::Boss;
+        const std::string boss_words[] = { "extraterrestrial", "interdimensional", "electromagnetism" };
+        std::uniform_int_distribution<int> pick(0, 2);
+        word = boss_words[pick(_rng)];
     }
 
     _enemies.push_back(make_enemy(type, word, start, enemy_speed(_wave)));
