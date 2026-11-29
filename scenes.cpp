@@ -284,7 +284,7 @@ void PlayScene::spawn_enemy() {
     // From wave 4, about half the enemies are Zig-zaggers
     EnemyType type = EnemyType::Drifter;
     std::uniform_int_distribution<int> coin(0, 1);
-    if (_wave >= 1 && coin(_rng) == 1) type = EnemyType::ZigZagger;
+    if (_wave >= 4 && coin(_rng) == 1) type = EnemyType::ZigZagger;
 
     _enemies.push_back(make_enemy(type, pick_word(), start, enemy_speed(_wave)));
 }
