@@ -2,6 +2,7 @@
 #include "game_system.hpp"
 #include "physics.hpp"
 #include "renderer.hpp"
+#include "../graphics_settings.hpp"
 
 std::shared_ptr<Scene> GameSystem::_active_scene;
 bool GameSystem::_physics_enabled;
@@ -43,7 +44,6 @@ void GameSystem::start(unsigned int width, unsigned int height,
     window.clear();
     _update(dt);
     _render();
-    sf::sleep(sf::seconds(time_step));
     //Wait for Vsync
     window.display();           
   }
@@ -57,7 +57,8 @@ void GameSystem::set_active_scene(const std::shared_ptr<Scene> &act_sc){
 }
 
 void GameSystem::_init() {
-  
+    GraphicsSettings::load();
+    GraphicsSettings::apply(); 
 }
 
 void GameSystem::clean(){
