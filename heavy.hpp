@@ -9,6 +9,6 @@ public:
         : Enemy(word, start, font, speed * 0.6f) {   // 60% of normal speed
         _body.setSize(sf::Vector2f(64.f, 64.f));     // normal size is 40
         _body.setOrigin(32.f, 32.f);                 // keeps its position in the middle
-        _body.setFillColor(sf::Color(60, 130, 255)); // blue
+        _body.setFillColor(sf::Color(150, 150, 165)); // steel grey
     }
 };
