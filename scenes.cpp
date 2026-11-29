@@ -9,6 +9,7 @@
 #include "game_parameters.hpp"
 #include "zigzagger.hpp"
 #include "drifter.hpp"
+#include "input_manager.hpp"
 
 
 using gs = GameSystem;
@@ -22,6 +23,11 @@ std::shared_ptr<Scene> Scenes::play;
 
 void MenuScene::update(const float &dt) {
     _menu.hover(mouse_position());
+    int picked = _menu.poll();             // Confirm (Enter or A) on a button
+    if (picked >= 0) {
+        choose(picked);
+        return;
+    }
     Scene::update(dt);
 }
 
@@ -47,10 +53,6 @@ void MenuScene::load() {
 // The menu was just opened
 void MenuScene::enter() {
     _menu.reset();
-}
-
-void MenuScene::key_pressed(sf::Keyboard::Key key) {
-    choose(_menu.key(key));
 }
 
 void MenuScene::mouse_clicked(const sf::Vector2f &position) {
@@ -222,7 +224,7 @@ void PlayScene::load() {
     _hint_text.setFont(_font);
     _hint_text.setCharacterSize(28);
     _hint_text.setFillColor(sf::Color(150, 150, 150));
-    _hint_text.setString("Esc = pause");
+    _hint_text.setString("Esc or Start = pause");
     _hint_text.setPosition(40.f, param::game_height - 60.f);
 
     start_round();
@@ -241,6 +243,7 @@ void PlayScene::start_round() {
     _type_time = 0.f;
     _pause_menu.reset();
     _end_menu.reset();
+    _pause_tap.sync();
     start_wave();
 }
 
@@ -326,12 +329,12 @@ void PlayScene::begin_dodge(const sf::Vector2f& from, float typing_seconds, std:
 
 // One frame of dodge mode: enemies are frozen, you steer away from the debris.
 void PlayScene::update_dodge(float dt) {
-    // Steer with the arrow keys (temporary: Prathana's input manager will replace this)
+    // Steer with the Move actions (the arrow keys, the stick or the D-pad by default)
     sf::Vector2f dir(0.f, 0.f);
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left))  dir.x -= 1.f;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right)) dir.x += 1.f;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Up))    dir.y -= 1.f;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Down))  dir.y += 1.f;
+    if (InputManager::is_held(Action::MoveLeft))  dir.x -= 1.f;
+    if (InputManager::is_held(Action::MoveRight)) dir.x += 1.f;
+    if (InputManager::is_held(Action::MoveUp))    dir.y -= 1.f;
+    if (InputManager::is_held(Action::MoveDown))  dir.y += 1.f;
     _player.update(dt, dir, sf::FloatRect(0.f, 0.f, static_cast<float>(param::game_width),
                                           static_cast<float>(param::game_height)));
 
@@ -343,8 +346,7 @@ void PlayScene::update_dodge(float dt) {
 
     // Player health gone = game over
     if (_player.dead()) {
-        _state = State::GameOver;
-        show_banner("GAME OVER\nScore: " + std::to_string(_score));
+        end_game(State::GameOver);
         return;
     }
 
@@ -379,17 +381,6 @@ void PlayScene::enter() {
     start_round();
 }
 
-void PlayScene::key_pressed(sf::Keyboard::Key key) {
-    if (_state == State::Paused) {
-        if (key == sf::Keyboard::Escape) resume();        // Esc again = back to the game
-        else choose_pause(_pause_menu.key(key));
-    } else if (_state == State::GameOver || _state == State::Victory) {
-        choose_end(_end_menu.key(key));
-    } else if (key == sf::Keyboard::Escape) {
-        pause();
-    }
-}
-
 void PlayScene::mouse_clicked(const sf::Vector2f& position) {
     if (_state == State::Paused) {
         choose_pause(_pause_menu.click(position));
@@ -419,7 +410,18 @@ void PlayScene::choose_end(int item) {
     else if (item == 1) gs::set_active_scene(Scenes::menu);    // Back to menu
 }
 
+// The game is over (lost or won): show the banner and the Restart / Back to menu buttons.
+void PlayScene::end_game(State result) {
+    _state = result;
+    show_banner(std::string(result == State::Victory ? "VICTORY!" : "GAME OVER") +
+        "\nScore: " + std::to_string(_score));
+    _end_menu.reset();      // fresh buttons: an arrow key still held from the dodge doesn't count
+}
+
 void PlayScene::update(const float& dt) {
+    // Asked every frame so it is never out of date: was the Pause action (Esc or Start) just pressed?
+    bool pause_pressed = _pause_tap.pressed();
+
     // The health bar always matches the base health
     _bar_front.setSize(sf::Vector2f(BAR_WIDTH * _base_health / BASE_MAX_HEALTH, 30.f));
     _pbar_front.setSize(sf::Vector2f(PBAR_WIDTH * _player.health() / Player::MAX_HEALTH, 20.f));
@@ -427,10 +429,23 @@ void PlayScene::update(const float& dt) {
     // Pause, game-over and victory screens: the game is frozen, only the buttons react
     if (_state == State::Paused) {
         _pause_menu.hover(mouse_position());
+        int item = _pause_menu.poll();
+        bool back = _pause_menu.back_pressed();
+        if (pause_pressed || back) resume();        // Pause or Back again = back to the game
+        else choose_pause(item);
         return;
     }
     if (_state == State::GameOver || _state == State::Victory) {
         _end_menu.hover(mouse_position());
+        int item = _end_menu.poll();
+        if (_end_menu.back_pressed()) gs::set_active_scene(Scenes::menu);   // Back = main menu
+        else choose_end(item);
+        return;
+    }
+
+    // Pause while playing (during the wave banner, fighting or dodging)
+    if (pause_pressed) {
+        pause();
         return;
     }
 
@@ -483,16 +498,14 @@ void PlayScene::update(const float& dt) {
     // 3. Base destroyed?
     if (_base_health <= 0) {
         _base_health = 0;
-        _state = State::GameOver;
-        show_banner("GAME OVER\nScore: " + std::to_string(_score));
+        end_game(State::GameOver);
         return;
     }
 
     // 4. Wave finished? (everything has appeared and everything is destroyed)
     if (_to_spawn == 0 && _enemies.empty()) {
         if (_wave >= TOTAL_WAVES) {
-            _state = State::Victory;
-            show_banner("VICTORY!\nScore: " + std::to_string(_score));
+            end_game(State::Victory);
         }
         else {
             ++_wave;

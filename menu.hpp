@@ -3,6 +3,7 @@
 #include <vector>
 #include <SFML/Graphics.hpp>
 #include "renderer.hpp"
+#include "input_manager.hpp"
 
 // Where the mouse is, in game coordinates (the same coordinates everything is drawn in).
 inline sf::Vector2f mouse_position() {
@@ -10,8 +11,33 @@ inline sf::Vector2f mouse_position() {
     return window.mapPixelToCoords(sf::Mouse::getPosition(window));
 }
 
+// Tells you the moment an action is pressed: true ONCE per press, not the whole time it is held.
+// It works with the keyboard (whatever key the player chose for the action) and the controller.
+// It ignores everything while the game window is not the one in front.
+class Tap {
+public:
+    explicit Tap(Action action) : _action(action) {}
+
+    // Ask once every frame. True only on the frame the action goes from "not pressed" to "pressed".
+    bool pressed() {
+        bool now = InputManager::is_held(_action);
+        bool fresh = now && !_was && Renderer::get_window().hasFocus();
+        _was = now;
+        return fresh;
+    }
+
+    // Pretend the action was already being held. Whatever is held right now does not count as
+    // a new press until it has been let go and pressed again.
+    void sync() { _was = InputManager::is_held(_action); }
+
+private:
+    Action _action;
+    bool _was = false;
+};
+
 // A vertical list of choices ("Play", "Quit"...). One of them is highlighted.
-// You move the highlight with Up/Down or the mouse, and pick with Enter or a click.
+// You move the highlight with the MenuUp / MenuDown actions or the mouse, and pick with the
+// Confirm action or a click. By default that is Up/Down and Enter, or the stick, D-pad and A.
 // The main menu, the pause menu and the game-over menu all use this same class.
 class Menu {
 public:
@@ -32,29 +58,38 @@ public:
         reset();
     }
 
-    // Highlight the first item again (call when the menu is shown)
+    // Highlight the first item again (call when the menu is shown).
+    // Anything that is being held down at this moment (an arrow key from the dodge phase, say)
+    // does not count until it has been let go.
     void reset() {
         _selected = 0;
         _mouse_known = false;
         _armed = false;
+        _up.sync();
+        _down.sync();
+        _confirm.sync();
+        _back.sync();
         colour_items();
     }
 
-    // A key was pressed. Up/Down move the highlight.
-    // Returns the number of the item that was picked with Enter (0 = first), or -1 if nothing was picked.
-    int key(sf::Keyboard::Key k) {
+    // Call this once every frame while the menu is on screen.
+    // MenuUp / MenuDown move the highlight (it wraps round at the ends).
+    // Returns the number of the item that was picked with Confirm (0 = first), or -1 if nothing was picked.
+    int poll() {
         const int count = static_cast<int>(_items.size());
+        bool up = _up.pressed();
+        bool down = _down.pressed();
+        bool confirm = _confirm.pressed();
         if (count == 0) return -1;
-        if (k == sf::Keyboard::Up) {
-            _selected = (_selected + count - 1) % count;       // wraps from the top to the bottom
-        } else if (k == sf::Keyboard::Down) {
-            _selected = (_selected + 1) % count;
-        } else if (k == sf::Keyboard::Enter) {
-            return _selected;
-        }
+        if (up) _selected = (_selected + count - 1) % count;       // wraps from the top to the bottom
+        if (down) _selected = (_selected + 1) % count;
         colour_items();
-        return -1;
+        return confirm ? _selected : -1;
     }
+
+    // True on the frame the Back action is pressed (Esc or B by default).
+    // Call it every frame too, next to poll().
+    bool back_pressed() { return _back.pressed(); }
 
     // Call every frame with the mouse position. The highlight only follows the mouse once it has
     // really moved, so the keyboard keeps working with the mouse resting on the screen.
@@ -112,4 +147,8 @@ private:
     sf::Vector2f _last_mouse;
     bool _mouse_known = false;
     bool _armed = false;
+    Tap _up{ Action::MenuUp };
+    Tap _down{ Action::MenuDown };
+    Tap _confirm{ Action::Confirm };
+    Tap _back{ Action::Back };
 };
