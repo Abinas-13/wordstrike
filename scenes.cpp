@@ -8,6 +8,7 @@
 #include "ai_cmps.hpp"
 #include "game_parameters.hpp"
 #include "zigzagger.hpp"
+#include "heavy.hpp"
 #include "drifter.hpp"
 #include "input_manager.hpp"
 
@@ -263,6 +264,8 @@ std::shared_ptr<Enemy> PlayScene::make_enemy(EnemyType type, const std::string& 
     switch (type) {
     case EnemyType::ZigZagger:
         return std::make_shared<ZigZagger>(word, start, _font, speed);
+    case EnemyType::Heavy:
+        return std::make_shared<Heavy>(word, start, _font, speed);
     case EnemyType::Drifter:
     default:
         return std::make_shared<Drifter>(word, start, _font, speed);
@@ -289,7 +292,19 @@ void PlayScene::spawn_enemy() {
     std::uniform_int_distribution<int> coin(0, 1);
     if (_wave >= 4 && coin(_rng) == 1) type = EnemyType::ZigZagger;
 
-    _enemies.push_back(make_enemy(type, pick_word(), start, enemy_speed(_wave)));
+    // From wave 7, about 1 in 4 enemies is a Heavy
+    std::uniform_int_distribution<int> quarter(0, 3);
+    if (_wave >= 7 && quarter(_rng) == 0) type = EnemyType::Heavy;
+
+    std::string word = pick_word();
+
+    // A Heavy always gets a long word (wave 7 would give a medium one)
+    if (type == EnemyType::Heavy) {
+        std::uniform_int_distribution<std::size_t> pick(0, _long_words.size() - 1);
+        word = _long_words[pick(_rng)];
+    }
+
+    _enemies.push_back(make_enemy(type, word, start, enemy_speed(_wave)));
 }
 
 // Put a big message in the upper middle of the screen
