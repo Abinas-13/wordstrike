@@ -15,7 +15,6 @@ public:
     void load()override;
     void unload() override;
     void enter() override;
-    void key_pressed(sf::Keyboard::Key key) override;
     void mouse_clicked(const sf::Vector2f& position) override;
 private:
     void choose(int item);       // Play or Quit
@@ -43,7 +42,6 @@ public:
     void unload() override;
     void text_entered(sf::Uint32 unicode) override;
     void enter() override;
-    void key_pressed(sf::Keyboard::Key key) override;
     void mouse_clicked(const sf::Vector2f& position) override;
 private:
     // The game is always in exactly one of these states
@@ -64,6 +62,7 @@ private:
     void resume();
     void choose_pause(int item);         // Resume / Back to menu
     void choose_end(int item);           // Restart / Back to menu
+    void end_game(State result);         // GameOver or Victory: banner plus the Restart / Back to menu buttons
 
     sf::Font _font;
     std::vector<std::string> _short_words, _medium_words, _long_words;
@@ -104,6 +103,7 @@ private:
     State _state_before_pause = State::Fighting;   // what to go back to when you resume
     Menu _pause_menu;                    // Resume / Back to menu
     Menu _end_menu;                      // Restart / Back to menu (game over and victory)
+    Tap _pause_tap{ Action::Pause };     // notices a fresh press of the Pause action
     sf::RectangleShape _dim;             // dark layer over the game while paused
     sf::Text _paused_text;
     sf::Text _hint_text;                 // "Esc = pause"
