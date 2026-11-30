@@ -17,10 +17,10 @@ public:
     void enter() override;
     void mouse_clicked(const sf::Vector2f& position) override;
 private:
-    void choose(int item);       // Play or Quit
+    void choose(int item);       // Play, Settings or Quit
     sf::Text _text;              // the title
     sf::Font _font;
-    Menu _menu;                  // Play / Quit
+    Menu _menu;                  // Play / Settings / Quit
 };
 
 
@@ -113,4 +113,5 @@ struct Scenes{
     static std::shared_ptr<Scene> menu;
     static std::shared_ptr<Scene> steering;
     static std::shared_ptr<Scene> play;
+    static std::shared_ptr<Scene> settings;
 };

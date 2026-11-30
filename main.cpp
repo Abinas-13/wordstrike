@@ -1,5 +1,6 @@
 #include "game_parameters.hpp"
 #include "scenes.hpp"
+#include "settings_scene.hpp"
 #include "input_manager.hpp"
 
 using param = Parameters;
@@ -13,6 +14,8 @@ int main(){
     Scenes::steering->load();
     Scenes::play = std::make_shared<PlayScene>();
     Scenes::play->load();  
+    Scenes::settings = std::make_shared<SettingsScene>();
+    Scenes::settings->load();
     GameSystem::set_active_scene(Scenes::menu);
     GameSystem::start(param::game_width, param::game_height, "Wordstrike", param::time_step, false);
     return 0;
