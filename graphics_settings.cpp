@@ -21,9 +21,9 @@ namespace {
     }
 }
 
-// The starting choices: 1920x1080, windowed, 60 frames per second.
+// The starting choices: 1920x1080, borderless (fills the screen), 60 frames per second.
 int GraphicsSettings::_resolution = 2;
-WindowMode GraphicsSettings::_mode = WindowMode::Windowed;
+WindowMode GraphicsSettings::_mode = WindowMode::Borderless;
 int GraphicsSettings::_frame_limit = 1;
 
 int GraphicsSettings::resolution_count() { return resolution_total; }
