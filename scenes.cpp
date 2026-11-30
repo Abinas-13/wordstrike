@@ -20,6 +20,7 @@ using param = Parameters;
 std::shared_ptr<Scene> Scenes::menu;
 std::shared_ptr<Scene> Scenes::steering;
 std::shared_ptr<Scene> Scenes::play;
+std::shared_ptr<Scene> Scenes::settings;
 
 // ---------------- Main menu ----------------
 
@@ -49,7 +50,7 @@ void MenuScene::load() {
     _text.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
     _text.setPosition(param::game_width / 2.f, 300.f);
 
-    _menu.setup(_font, { "Play", "Quit" }, param::game_width / 2.f, 560.f);
+    _menu.setup(_font, { "Play", "Settings", "Quit" }, param::game_width / 2.f, 560.f);
 }
 
 // The menu was just opened
@@ -63,8 +64,9 @@ void MenuScene::mouse_clicked(const sf::Vector2f &position) {
 
 // item is the button that was picked (-1 = nothing)
 void MenuScene::choose(int item) {
-    if (item == 0) gs::set_active_scene(Scenes::play);      // Play: starts a fresh game
-    else if (item == 1) gs::quit();                         // Quit
+    if (item == 0) gs::set_active_scene(Scenes::play);          // Play: starts a fresh game
+    else if (item == 1) gs::set_active_scene(Scenes::settings); // Settings
+    else if (item == 2) gs::quit();                             // Quit
 }
 
 void MenuScene::unload(){}
