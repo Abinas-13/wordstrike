@@ -12,6 +12,7 @@
 #include "boss.hpp"
 #include "drifter.hpp"
 #include "input_manager.hpp"
+#include "save_manager.hpp"
 
 
 using gs = GameSystem;
@@ -186,6 +187,11 @@ void PlayScene::load() {
     _combo_text.setFillColor(sf::Color(255, 200, 0));
     _combo_text.setPosition(40.f, 95.f);
 
+    _best_text.setFont(_font);
+    _best_text.setCharacterSize(32);
+    _best_text.setFillColor(sf::Color(180, 180, 180));
+    _best_text.setPosition(40.f, 140.f);
+
     _wave_text.setFont(_font);
     _wave_text.setCharacterSize(48);
 
@@ -242,6 +248,7 @@ void PlayScene::start_round() {
     _score = 0;
     _combo = 0;
     _wave = 1;
+    _high_score = SaveManager::load_high_score();
     _player.reset(_base.getPosition());
     _debris.clear();
     _type_time = 0.f;
@@ -330,6 +337,7 @@ void PlayScene::show_banner(const std::string& text) {
 
 // Refresh the score, combo and wave texts
 void PlayScene::update_hud() {
+    _best_text.setString("Best: " + std::to_string(std::max(_high_score, _score)));
     _score_text.setString("Score: " + std::to_string(_score));
     _combo_text.setString("Combo: " + std::to_string(_combo) +
         "  (x" + std::to_string(1 + _combo / 5) + ")");
@@ -441,8 +449,12 @@ void PlayScene::choose_end(int item) {
 // The game is over (lost or won): show the banner and the Restart / Back to menu buttons.
 void PlayScene::end_game(State result) {
     _state = result;
+    // A score of 0 is never a record
+    bool record = SaveManager::save_high_score(_score) && _score > 0;
+    _high_score = std::max(_high_score, _score);
+    update_hud();
     show_banner(std::string(result == State::Victory ? "VICTORY!" : "GAME OVER") +
-        "\nScore: " + std::to_string(_score));
+        "\nScore: " + std::to_string(_score) + (record ? "  NEW BEST!" : ""));
     _end_menu.reset();      // fresh buttons: an arrow key still held from the dodge doesn't count
 }
 
@@ -598,6 +610,7 @@ void PlayScene::render() {
     Renderer::queue(&_base_label);
     Renderer::queue(&_score_text);
     Renderer::queue(&_combo_text);
+    Renderer::queue(&_best_text);
     Renderer::queue(&_wave_text);
     Renderer::queue(&_pbar_back);
     Renderer::queue(&_pbar_front);

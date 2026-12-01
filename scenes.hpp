@@ -75,6 +75,7 @@ private:
     sf::Text _base_label;
     sf::Text _score_text;
     sf::Text _combo_text;
+    sf::Text _best_text;                 // "Best: 1234"
     sf::Text _wave_text;
     sf::Text _banner_text;               // "WAVE 3", "GAME OVER", "VICTORY!"
 
@@ -87,6 +88,7 @@ private:
     int _base_health = 100;
     int _score = 0;
     int _combo = 0;
+    int _high_score = 0;                 // best score saved on disk
 
     // ---- Dodge mode ----
     Player _player;                      // the Defender ship you steer while dodging
