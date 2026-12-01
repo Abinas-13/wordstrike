@@ -220,7 +220,7 @@ void PlayScene::load() {
     sf::FloatRect pt = _paused_text.getLocalBounds();
     _paused_text.setOrigin(pt.left + pt.width / 2.f, pt.top + pt.height / 2.f);
     _paused_text.setPosition(param::game_width / 2.f, 300.f);
-    _pause_menu.setup(_font, { "Resume", "Back to menu" }, param::game_width / 2.f, 520.f);
+    _pause_menu.setup(_font, { "Resume", "Back to menu" }, param::game_width / 2.f, 660.f);
 
     // Game over / victory buttons (shown under the banner)
     _end_menu.setup(_font, { "Restart", "Back to menu" }, param::game_width / 2.f, 680.f);
