@@ -1,4 +1,4 @@
-project(ai_movement)
+project(wordstrike)
 cmake_minimum_required(VERSION 3.11)
 # Require modern C++
 set(CMAKE_CXX_STANDARD 17)
@@ -28,7 +28,7 @@ target_include_directories(engine INTERFACE engine ${SFML_INCS} ${B2D_INCS})
 target_link_libraries(engine sfml-graphics box2d)
 
 #### executable ####
-add_executable(ai_movement 
+add_executable(wordstrike 
     main.cpp 
     scenes.cpp
     ctrl_cmps.cpp
@@ -38,10 +38,10 @@ add_executable(ai_movement
     save_manager.cpp
     graphics_settings.cpp
     settings_scene.cpp)
-target_include_directories(ai_movement PRIVATE ${SFML_INCS} engine)
-target_link_libraries(ai_movement sfml-graphics sfml-audio engine)
-target_compile_definitions(ai_movement PRIVATE _USE_MATH_DEFINES)
-set_target_properties(ai_movement 
+target_include_directories(wordstrike PRIVATE ${SFML_INCS} engine)
+target_link_libraries(wordstrike sfml-graphics sfml-audio engine)
+target_compile_definitions(wordstrike PRIVATE _USE_MATH_DEFINES)
+set_target_properties(wordstrike 
     PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$(Configuration)
 )
@@ -50,10 +50,10 @@ add_custom_target(copy_resources ALL COMMAND ${CMAKE_COMMAND}
     "${PROJECT_SOURCE_DIR}/resources"
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/resources
 )
-add_dependencies(ai_movement copy_resources)
+add_dependencies(wordstrike copy_resources)
 # Copy every DLL the game needs (SFML + Box2D) next to the .exe after each build
-add_custom_command(TARGET ai_movement POST_BUILD
+add_custom_command(TARGET wordstrike POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-          $<TARGET_RUNTIME_DLLS:ai_movement>
-          $<TARGET_FILE_DIR:ai_movement>
+          $<TARGET_RUNTIME_DLLS:wordstrike>
+          $<TARGET_FILE_DIR:wordstrike>
   COMMAND_EXPAND_LISTS)
