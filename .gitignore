@@ -4,4 +4,3 @@ build/
 CMakeSettings.json
 installer/output/
 website/downloads/
-website/media/
