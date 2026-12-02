@@ -4,8 +4,14 @@
 
 #define MyAppName "Wordstrike"
 #define MyAppVersion "1.0"
-#define MyAppExe "ai_movement.exe"
+#define MyAppExe "wordstrike.exe"
+; The Release files are in bin\Release with the Visual Studio generator,
+; and directly in bin with the Ninja generator. Use whichever has the game.
 #define ReleaseDir "..\out\build\x64-Release\bin\Release"
+#if !FileExists(AddBackslash(SourcePath) + AddBackslash(ReleaseDir) + MyAppExe)
+  #undef ReleaseDir
+  #define ReleaseDir "..\out\build\x64-Release\bin"
+#endif
 
 [Setup]
 AppId={{6B1F3A52-4D7E-4C8A-9E21-5F0B7A3C9D14}
@@ -24,7 +30,7 @@ UninstallDisplayIcon={app}\{#MyAppExe}
 WizardStyle=modern
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"
 
 [Files]
 Source: "{#ReleaseDir}\{#MyAppExe}"; DestDir: "{app}"; Flags: ignoreversion
