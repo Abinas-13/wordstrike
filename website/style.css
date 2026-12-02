@@ -1,0 +1,127 @@
+/* Wordstrike website: one stylesheet shared by every page */
+
+/* The game's colours, kept in one place so they are easy to change */
+:root {
+    --bg: #0b1020; /* dark navy, like the game arena */
+    --panel: #131a30; /* slightly lighter boxes */
+    --text: #dfe6ff; /* main text */
+    --green: #39ff88; /* the Defender ship */
+    --cyan: #38d9ff; /* links and headings */
+    --line: #26305a; /* thin borders */
+    --grid: rgba(56, 217, 255, 0.07); /* faint grid lines */
+}
+
+/* The page background: dark navy with a faint grid, like the arena */
+body {
+    margin: 0;
+    background-color: var(--bg);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 40px 40px;
+    color: var(--text);
+    font-family: "Roboto Mono", Consolas, "Courier New", monospace;
+    line-height: 1.6;
+}
+
+/* The menu bar at the top */
+nav {
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 24px;
+}
+
+    nav a {
+        color: var(--cyan);
+        text-decoration: none;
+        margin-right: 24px;
+    }
+
+        nav a:hover {
+            color: var(--green);
+        }
+
+/* The page content sits in a centred column */
+main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 32px 24px;
+}
+
+/* Headings glow like the neon shapes in the game */
+h1 {
+    color: var(--green);
+    font-size: 2.6rem;
+    letter-spacing: 4px;
+    text-shadow: 0 0 12px var(--green);
+}
+
+h2 {
+    color: var(--cyan);
+}
+
+/* A box for a block of content */
+.box {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 16px 24px;
+    margin: 24px 0;
+}
+
+/* The big download button */
+.button {
+    display: inline-block;
+    padding: 12px 28px;
+    border: 2px solid var(--green);
+    color: var(--green);
+    text-decoration: none;
+}
+
+    .button:hover {
+        background: var(--green);
+        color: var(--bg);
+    }
+
+/* Links inside the page text */
+main a {
+    color: var(--cyan);
+}
+
+    main a:hover {
+        color: var(--green);
+    }
+
+/* Little code snippets, like folder names */
+code {
+    color: var(--green);
+}
+
+/* Screenshots and the video shrink to fit small screens */
+img, video {
+    max-width: 100%;
+    border: 1px solid var(--line);
+}
+
+/* Tables, for the controls */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    background: var(--panel);
+}
+
+th, td {
+    border: 1px solid var(--line);
+    padding: 8px 12px;
+    text-align: left;
+}
+
+footer {
+    text-align: center;
+    color: #7f8ab5;
+    padding: 24px;
+}
+
+/* Screenshots side by side, two to a row */
+.shots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
