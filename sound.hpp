@@ -15,6 +15,7 @@ namespace Sfx {
         struct Data {
             sf::SoundBuffer buffers[static_cast<std::size_t>(Effect::Count)];   // declared first, destroyed last
             sf::Sound voices[VOICES];
+            sf::Music music;                               // the background tune, streamed from a file
             std::size_t next_voice = 0;
         };
 
@@ -39,6 +40,14 @@ namespace Sfx {
         detail::load(Effect::Hurt, "hurt");
         detail::load(Effect::GameOver, "gameover");
         detail::load(Effect::Victory, "victory");
+
+        // Background music: loops all the time, quietly. No file means no music.
+        sf::Music& music = detail::data->music;
+        if (music.openFromFile("resources/music/music.ogg")) {
+            music.setLoop(true);
+            music.setVolume(25.f);
+            music.play();
+        }
     }
 
     // Call once, after the game has finished, so the sounds are destroyed
