@@ -4,7 +4,7 @@ Wordstrike is a 2D typing and dodging game for Windows, written in C++17 with SF
 
 ## How to play
 
-Enemies come down the screen, each carrying a word. Type the word to destroy the enemy. A destroyed enemy leaves a field of debris, and then you steer your ship with the arrow keys to dodge it. How fast you type a word decides how fast the debris comes at you. Survive the waves and protect your base.
+Enemies walk in from every edge of the screen towards your base, each carrying a word. Type the word to destroy the enemy. A destroyed enemy leaves a field of debris, and then you steer your ship with the arrow keys to dodge it. How fast you type a word decides how fast the debris comes at you. Survive the waves and protect your base.
 
 ## Controls
 
@@ -39,7 +39,7 @@ You need Windows 10 or 11 (64-bit), Git, and Visual Studio 2022 with the "Deskto
    git clone --recurse-submodules https://github.com/Abinas-13/wordstrike.git
    ```
 
-   If you cloned without `--recurse-submodules`, run `git submodule update --init --recursive`.
+   If you cloned without `--recurse-submodules`, run `git submodule update --init --recursive`. If you received the project as a zip, `lib/` already contains SFML and Box2D, so you can skip the clone and go straight to step 2.
 2. In Visual Studio, choose File, then Open, then Folder, and open the `wordstrike` folder. Visual Studio runs CMake by itself.
 3. Choose the **x64-Debug** configuration, then Build, then Build All. The first build compiles SFML and Box2D from source and takes several minutes.
 4. Run the game from Visual Studio. The game looks for its `resources` folder next to the exe. If it reports that it cannot load the font, copy the folder there by running this from the repository folder:
@@ -102,16 +102,31 @@ The script packages the Release exe, the SFML and Box2D DLLs, the `resources` fo
 | --- | --- |
 | `main.cpp` | Starts the game and creates the scenes |
 | `scenes.cpp`, `scenes.hpp` | The main menu and the game |
+| `menu.hpp` | The main menu, pause menu and game-over menu |
+| `player.hpp` | The player's ship |
+| `enemy.hpp` | The Enemy base class |
+| `drifter.hpp`, `zigzagger.hpp`, `heavy.hpp`, `boss.hpp` | The four enemy types: Drifter, Zig-zagger, Heavy and Boss |
+| `debris.hpp` | The Box2D debris field a destroyed enemy leaves behind |
+| `sound.hpp` | Sound effects and music |
 | `settings_scene.cpp`, `settings_scene.hpp` | The Settings screen (graphics and keys) |
 | `input_manager.cpp`, `input_manager.hpp` | Keyboard and controller input, and key remapping |
 | `graphics_settings.cpp`, `graphics_settings.hpp` | Resolution, window mode and frame limit |
 | `save_manager.cpp`, `save_manager.hpp` | The data folder and the high score |
 | `engine/` | The game engine (scenes, entities and components, rendering, physics) |
-| `resources/` | Fonts and other game files |
+| `resources/` | Fonts, sounds and music |
 | `installer/` | The Inno Setup script and the runtime files |
 | `docs/` | Libraries and versions, team profiles and diagrams |
+| `website/` | The four-page website, with its images and gameplay video |
 | `lib/` | SFML and Box2D (git submodules) |
 
 ## Libraries and tools
 
 See `docs/libraries.md` for the libraries, tools and exact versions.
+
+## Credits
+
+- Font: Roboto Mono, designed by Christian Robertson (Apache 2.0).
+- Sound effects: Kenney's Digital Audio, Interface Sounds and Sci-Fi Sounds packs (CC0), from kenney.nl.
+- Music: "Sci-fi Puzzle In-Game 2" by MintoDog (CC0), from https://opengameart.org/node/180660.
+- Engine: the entity-component engine from the lab 8 code of the module (SET09121, Edinburgh Napier University).
+- Libraries: SFML 2.6.2 and Box2D v3.1.1. The versions and licences are in `docs/libraries.md`.
