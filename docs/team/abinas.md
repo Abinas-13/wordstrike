@@ -2,7 +2,7 @@
 
 ## My role
 
-I am the team lead on Wordstrike, working with Prathana Gautam and Prabhsimran Singh. My part covers the core gameplay, the menus and the merge and release process.
+- I look after the core gameplay, the menus and the merge and release process, working with Prathana Gautam and Prabhsimran Singh.
 
 ## What I am responsible for
 
@@ -11,8 +11,8 @@ I am the team lead on Wordstrike, working with Prathana Gautam and Prabhsimran S
 - Dodge mode (the debris-dodging phase after a wave)
 - Menus for keyboard, mouse and controller, including the Settings button
 - Connecting the input manager to the menus and the game
-- High score: loading, showing and saving the best score
-- Sound, if time allows
+- Showing the best score in the game and calling the SaveManager to load and save it. (The SaveManager itself, which reads and writes highscore.txt, is Prathana's.)
+- Sound effects and background music (CC0 assets, credited in the report and docs/libraries.md)
 - Reviewing and merging pull requests, and the final release build
 - The introduction and the "changes from the GDD" section of the group report
 
