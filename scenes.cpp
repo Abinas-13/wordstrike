@@ -445,6 +445,7 @@ void PlayScene::end_game(State result) {
 }
 
 void PlayScene::update(const float& dt) {
+    update_bench(dt);
     // Asked every frame so it is never out of date: was the Pause action (Esc or Start) just pressed?
     bool pause_pressed = _pause_tap.pressed();
 
@@ -590,6 +591,7 @@ void PlayScene::text_entered(sf::Uint32 unicode) {
 }
 
 void PlayScene::render() {
+    _bench.render();
     Renderer::queue(&_base);
     Renderer::queue(&_bar_back);
     Renderer::queue(&_bar_front);
@@ -620,4 +622,47 @@ void PlayScene::unload() {
     _locked.reset();
     _debris.clear();
     Scene::unload();
+}
+
+// ---------------- Measuring code (perf branches only, never merged) ----------------
+void PlayScene::start_bench(const char* label, int enemies, int pieces) {
+    _state = State::Fighting;
+    _wave = 8;                       // wave 8 mixes Drifters, Zig-zaggers and Heavies
+    _to_spawn = 0;
+    _enemies.clear();
+    _locked.reset();
+    _debris.clear();
+    _bench.begin(label, enemies, pieces, 61.f);    // 1 s settling + 60 s measured
+}
+
+void PlayScene::update_bench(float dt) {
+    if (!_bench.ready()) _bench.setup(_font);
+
+    static bool f9_was = false, f10_was = false;
+    bool f9 = sf::Keyboard::isKeyPressed(sf::Keyboard::F9);
+    bool f10 = sf::Keyboard::isKeyPressed(sf::Keyboard::F10);
+    bool can_start = !_bench.running() && _state != State::Paused &&
+        _state != State::GameOver && _state != State::Victory;
+    if (can_start && f9 && !f9_was) start_bench("50 things", 30, 20);
+    if (can_start && f10 && !f10_was) start_bench("heavy", 60, 64);
+    f9_was = f9;
+    f10_was = f10;
+
+    _bench.frame(dt, static_cast<int>(_enemies.size()));
+    if (_bench.take_finished()) { start_round(); return; }
+    if (!_bench.running()) return;
+
+    _state = State::Fighting;
+    _to_spawn = 0;
+    _locked.reset();
+    _base_health = BASE_MAX_HEALTH;
+    while (static_cast<int>(_enemies.size()) < _bench.enemies()) spawn_enemy();
+
+    _bench.debris_timer -= dt;
+    if (_bench.debris_timer <= 0.f) {
+        _debris.clear();
+        _debris.release(_base.getPosition(), _base.getPosition() + sf::Vector2f(400.f, 0.f), _bench.pieces(), 1.f);
+        _bench.debris_timer = DODGE_TIME;
+    }
+    _debris.update(dt);
 }
