@@ -6,6 +6,7 @@
 #include "player.hpp"
 #include "debris.hpp"
 #include "menu.hpp"
+#include "perf_counter.hpp"
 
 class MenuScene: public Scene{
 public:
@@ -63,6 +64,9 @@ private:
     void choose_pause(int item);         // Resume / Back to menu
     void choose_end(int item);           // Restart / Back to menu
     void end_game(State result);         // GameOver or Victory: banner plus the Restart / Back to menu buttons
+    void update_bench(float dt);         // measuring code, perf branches only
+    void start_bench(const char* label, int enemies, int pieces);
+    PerfBench _bench;
 
     sf::Font _font;
     std::vector<std::string> _short_words, _medium_words, _long_words;
