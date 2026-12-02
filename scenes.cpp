@@ -13,6 +13,7 @@
 #include "drifter.hpp"
 #include "input_manager.hpp"
 #include "save_manager.hpp"
+#include "sound.hpp"
 
 
 using gs = GameSystem;
@@ -377,7 +378,7 @@ void PlayScene::update_dodge(float dt) {
     _debris.update(dt);
     _dodge_age += dt;
     if (_dodge_age > DODGE_GRACE && _debris.hits(_player.position(), _player.radius())) {
-        _player.hit(DEBRIS_DAMAGE);          // does nothing while you are still safe from the last hit
+        if (_player.hit(DEBRIS_DAMAGE)) Sfx::play(Sfx::Effect::Hurt);   // only if it really hurt
     }
 
     // Player health gone = game over
@@ -449,6 +450,7 @@ void PlayScene::choose_end(int item) {
 // The game is over (lost or won): show the banner and the Restart / Back to menu buttons.
 void PlayScene::end_game(State result) {
     _state = result;
+    Sfx::play(result == State::Victory ? Sfx::Effect::Victory : Sfx::Effect::GameOver);
     // A score of 0 is never a record
     bool record = SaveManager::save_high_score(_score) && _score > 0;
     _high_score = std::max(_high_score, _score);
@@ -525,6 +527,7 @@ void PlayScene::update(const float& dt) {
         _enemies[i]->update(dt, base_pos);
         if (_enemies[i]->reached(base_pos, BASE_RADIUS)) {
             _base_health -= _enemies[i]->damage();
+            Sfx::play(Sfx::Effect::BaseHit);
             _combo = 0;
             update_hud();
             if (_enemies[i] == _locked) _locked.reset();
@@ -584,6 +587,7 @@ void PlayScene::text_entered(sf::Uint32 unicode) {
     if (_locked && _locked->next_char() == c) {
         // Right letter
         _locked->type_next();
+        Sfx::play(_locked->finished() ? Sfx::Effect::Destroy : Sfx::Effect::Key);
         if (_locked->finished()) {          // whole word typed = enemy destroyed
             ++_combo;
             // Longer words are worth more, and a higher combo multiplies the points
@@ -599,6 +603,7 @@ void PlayScene::text_entered(sf::Uint32 unicode) {
     else {
         // Wrong letter: the combo is lost
         _combo = 0;
+        Sfx::play(Sfx::Effect::Wrong);
         update_hud();
     }
 }

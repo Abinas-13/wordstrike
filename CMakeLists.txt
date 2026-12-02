@@ -39,7 +39,7 @@ add_executable(ai_movement
     graphics_settings.cpp
     settings_scene.cpp)
 target_include_directories(ai_movement PRIVATE ${SFML_INCS} engine)
-target_link_libraries(ai_movement sfml-graphics engine)
+target_link_libraries(ai_movement sfml-graphics sfml-audio engine)
 target_compile_definitions(ai_movement PRIVATE _USE_MATH_DEFINES)
 set_target_properties(ai_movement 
     PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY
