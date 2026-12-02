@@ -16,3 +16,13 @@
 | SFML | 2.6.2 | github.com/SFML/SFML (in lib/SFML) | Gives us the window, graphics, audio and keyboard and controller input. |
 | Box2D | v3.1.1 | github.com/erincatto/box2d (in lib/box2d) | Physics library linked into our engine (engine/physics.cpp). It also moves the debris that destroyed enemies leave behind (debris.hpp). |
 | Microsoft Visual C++ runtime (msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll) | 14.34.31931 (64-bit) | Visual Studio 2022, in its redistributable files folder (copied to installer/runtime) | Files that every program built with Visual Studio needs to run. The installer puts them next to the game so it also runs on a computer without Visual Studio. |
+| OpenAL Soft (openal32.dll) | the version bundled with SFML 2.6.2 | openal-soft.org, copied into our build by SFML | The sound system underneath SFML's audio. It has an LGPL licence, and the installer puts openal32.dll next to the game. |
+
+## Media (font, sounds and music)
+| Item | Made by and where from | Licence | What we use it for |
+|---|---|---|---|
+| Roboto Mono Regular (resources/fonts/RobotoMono-Regular.ttf) | Christian Robertson, Google Fonts (fonts.google.com/specimen/Roboto+Mono) | Apache License 2.0 | The font for all text in the game. |
+| Sound packs: Digital Audio, Interface Sounds, Sci-Fi Sounds | Kenney (kenney.nl) | CC0 1.0 | The seven sound effects in resources/sounds: typing, wrong key, enemy destroyed, base hit, damage, game over and victory. The licence files are kept in that folder. |
+| Sci-fi Puzzle In-Game 2 (saved as resources/music/music.ogg) | MintoDog (opengameart.org/node/180660) | CC0 1.0 | The background music. |
+
+Everything else on screen is drawn by our own code, so the game has no image files.
